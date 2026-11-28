@@ -3,6 +3,26 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.2
+
+### Connect: devolver a música para o aparelho de antes travava tudo
+
+Tocando no celular, mandar para o PC funcionava. Mas, do PC, mandar de volta
+para o celular deixava os dois presos: cada um controlava o outro, e nenhum
+tocava. Agora a música volta para o celular na mesma faixa e no mesmo ponto,
+e o PC passa a ser o controle.
+
+- **Um aparelho que só está controlando outro não aparece mais como
+  "tocando"** na lista de aparelhos. Antes, escolher ele só passava a
+  controlá-lo, em vez de mandar a música para lá.
+- **Trocar de aparelho pausa o de antes.** Controlando o PC pelo celular e
+  escolhendo um terceiro aparelho, a música ia para ele, mas o PC continuava
+  tocando junto.
+- **Receber a música de outro aparelho tira este da Festa**, se ele estava
+  ouvindo uma.
+
+Atualize todos os aparelhos: o conserto fica em quem recebe a música.
+
 ## v1.8.1
 
 ### iPhone: o guia de instalação de hoje
