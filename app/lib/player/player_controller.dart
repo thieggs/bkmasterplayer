@@ -304,6 +304,9 @@ class PlayerController extends Notifier<PlayerState> {
     ref.onDispose(() {
       _saveTimer?.cancel();
       _syncTimer?.cancel();
+      // A conexão com o aparelho controlado não pode avisar um player que já foi.
+      _remoteSub?.cancel();
+      _remote?.close();
     });
     return PlayerState(volume: volume);
   }
@@ -1883,9 +1886,11 @@ class PlayerController extends Notifier<PlayerState> {
 
   /// Passa a tocar em [device]. Com [transfer], a fila daqui vai para lá e
   /// continua do mesmo ponto; sem, só controla o que ele já está tocando.
-  Future<void> connectTo(ConnectDevice device, {required bool transfer}) async {
+  ///
+  /// [me] (este aparelho) vem de quem chama: o Connect já depende do player,
+  /// e o player lendo o Connect é dependência circular para o Riverpod.
+  Future<void> connectTo(ConnectDevice device, {required ConnectInfo? me, required bool transfer}) async {
     final p = _provider;
-    final me = ref.read(connectProvider.notifier).me;
     if (p == null || me == null) throw StateError('Connect indisponível');
     // Escolher um aparelho é sair da Festa: o som passa a ser o daqui.
     await _jam?.leave();
@@ -1893,8 +1898,12 @@ class PlayerController extends Notifier<PlayerState> {
     if (key == null) throw const ConnectAuthException('entre de novo na conta neste aparelho para usar o Connect');
     final link = await ConnectLink.open(device, key: key, me: me);
     final local = state;
+    final moving = transfer && local.current != null;
+    // Controlava um aparelho e mandou a música para outro: o de antes para,
+    // senão os dois ficam tocando.
+    if (moving) _remote?.cmd('pause');
     await _dropRemote();
-    if (transfer && local.current != null) {
+    if (moving) {
       link.cmd('transfer', {
         'songs': _json(local.queue.map((q) => q.song).toList()),
         'index': local.index,
@@ -1935,6 +1944,46 @@ class PlayerController extends Notifier<PlayerState> {
     await _remoteSub?.cancel();
     _remoteSub = null;
     await r?.close();
+  }
+
+  /// Outro aparelho passou a controlar este. Se este estava controlando
+  /// alguém, deixa de controlar e volta a ser quem toca: sem isso, quem
+  /// devolve a música para cá ("tocava no celular, joguei para o PC e do PC
+  /// de volta para o celular") fica controlando o celular enquanto o celular
+  /// controla ele — cada um espelha o estado do outro e repassa os comandos,
+  /// e os dois ficam mandando tudo de volta sem parar. A fila de lá fica aqui,
+  /// pausada; a transferência, que chega logo depois, decide o que toca.
+  void becameTarget() {
+    if (_remote == null) return;
+    final remote = state;
+    unawaited(_dropRemote());
+    _adoptFromRemote(remote, play: false);
+  }
+
+  /// A fila veio de outro aparelho (transferência do Connect): o som passa a
+  /// sair daqui, então este deixa de controlar outro aparelho e sai da Festa.
+  Future<void> receiveTransfer(
+    List<Song> songs, {
+    required int index,
+    required Duration position,
+    required bool play,
+    required bool shuffle,
+    required LoopMode repeat,
+    required bool radio,
+    required bool smart,
+  }) async {
+    await _jam?.leave();
+    becameTarget();
+    adoptQueue(
+      songs,
+      index: index,
+      position: position,
+      play: play,
+      shuffle: shuffle,
+      repeat: repeat,
+      radio: radio,
+      smart: smart,
+    );
   }
 
   void _remoteLost(ConnectLink link) {

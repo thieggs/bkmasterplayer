@@ -765,6 +765,10 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
           (_failures[ip] ??= []).add(DateTime.now());
           return _json(req, {'error': 'unauthorized'}, 401);
         }
+        // Controlando outro aparelho (ou ouvindo uma Festa), o som não sai
+        // daqui: não conta como "tocando", senão quem escolhe este aparelho
+        // só passa a controlá-lo em vez de mandar a música.
+        if (ref.read(playerProvider.notifier).isRemote) return _json(req, {'playing': false});
         final s = ref.read(playerProvider);
         final song = s.current?.song;
         return _json(req, {'playing': s.playing, 'title': song?.title, 'artist': song?.displayArtist});
@@ -801,6 +805,9 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
 
   void _attach(WebSocket ws, StreamSubscription<dynamic> sub, String name, String proof) {
     final me = _me!;
+    // Se este aparelho controlava outro, volta a ser quem toca antes de
+    // mandar o estado (ver PlayerController.becameTarget).
+    ref.read(playerProvider.notifier).becameTarget();
     final c = _Controller(ws, name);
     _controllers.add(c);
     final s = ref.read(playerProvider);
@@ -928,7 +935,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
       case 'playNext':
         p.playNext(songs());
       case 'transfer':
-        p.adoptQueue(
+        unawaited(p.receiveTransfer(
           songs(),
           index: n('index'),
           position: Duration(milliseconds: n('pos')),
@@ -937,7 +944,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
           repeat: LoopMode.values.asNameMap()[m['repeat']] ?? LoopMode.off,
           radio: m['radio'] == true,
           smart: m['smart'] == true,
-        );
+        ));
     }
   }
 }

@@ -124,7 +124,7 @@ class _DevicesSheetState extends ConsumerState<_DevicesSheet> {
     final busy = _status[d.id]?.playing ?? false;
     final transfer = !busy && s.current != null;
     try {
-      await player.connectTo(d, transfer: transfer);
+      await player.connectTo(d, me: ref.read(connectProvider.notifier).me, transfer: transfer);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
