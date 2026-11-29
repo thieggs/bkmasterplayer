@@ -3,6 +3,73 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.3
+
+### Consertos de uma auditoria do código inteiro
+
+O código todo foi revisado em três rodadas, procurando travamentos, perda de
+dados e falhas de segurança. O que dá para notar:
+
+- **"Tocar tudo" e "Aleatório" na aba Músicas não travam mais o app.** Com
+  uma página ainda carregando, o app congelava e só voltava fechando à força.
+- **No Android, o app não some mais pausado depois de um toque no fone.** Com
+  "Manter o app vivo quando pausado" ligado, um botão do fone ou do carro com
+  a música parada deixava o Android fechar o app. E, pausado, o celular agora
+  volta a dormir, em vez de gastar bateria.
+- **Pular para a frente numa música que ainda está baixando é na hora.** Antes
+  esperava o download chegar naquele ponto.
+- **Mudar de música no meio de uma mixagem não dá mais estalo.** Música muito
+  curta (vinheta, intro) toca pelo menos um terço sozinha no crossfade. E
+  quando a próxima demora a carregar e o AutoMix ia começar atrasado, com as
+  batidas fora do lugar, entra um corte no fim da faixa.
+- **Uma queda curta do túnel não corta mais a música:** o app tenta de novo.
+  E uma queda de rede não faz mais a rádio achar que a música não tem
+  parecidas.
+- **Aleatório:** desligar não traz de volta as músicas que você limpou da
+  fila, e "Tocar a seguir" fica logo depois da atual.
+- **Volume:** o timer para dormir não deixa mais o volume preso baixo, e a
+  mudança feita logo antes de fechar o app é guardada.
+- **Playlist:** dois toques rápidos em "remover" não tiram mais a música
+  errada.
+- **Aleatórios salvos** não somem mais por diferença de maiúsculas no nome de
+  usuário, nem quando a playlist fica vazia.
+- **Atualização:** o download não fica mais preso em "baixando" quando a
+  conexão trava.
+- **Se o motor de áudio não carregar,** aparece a tela de erro com o motivo,
+  em vez de uma janela branca. E a abertura não espera mais a conferência dos
+  modelos de análise.
+- **Arquivos de 5 canais (5.0)** não perdem os canais de trás ao virar
+  estéreo, e o 5.1 não distorce mais nos trechos altos.
+- **Letras e capas:** sem internet, a música não fica mais marcada como "sem
+  letra".
+- **O link de compartilhar** sai sempre com o endereço principal da conta, o
+  que abre fora de casa.
+- **Temas e listas guardados** com o arquivo estragado são postos de lado
+  (`.bad`) em vez de apagados.
+
+### Festa e Connect
+
+- **Festa por Bluetooth mais firme:** não para a cada pedaço do arquivo e não
+  reserva memória à toa com um pacote estragado.
+- **Voltar para a tela inicial durante a Festa** não deixa mais a Festa muda,
+  e os avisos de "Festa por perto" voltam depois de o app fechar sozinho.
+- **Músicas ".MP3"** (extensão em maiúscula) mandadas por convidados tocam.
+- **No máximo 10 pedidos de entrada esperando** na Festa, e quem desiste
+  antes de ser aceito não fica como convidado fantasma.
+- **Uma resposta estranha de outro aparelho** não derruba mais o Connect.
+
+### BK Portal e servidor
+
+- **O BK Portal bloqueia por uns minutos quem erra a senha muitas vezes,** e
+  recusa endereços com um "@" escondido.
+- **O modelo completo do AutoMix** só é instalado se o arquivo baixado
+  conferir.
+- **Os scripts de faxina da biblioteca** não sobrescrevem mais o original
+  guardado, param no primeiro erro e sempre guardam como desfazer.
+
+Atualize todos os aparelhos: os consertos da Festa e do Connect valem dos dois
+lados.
+
 ## v1.8.2
 
 ### Connect: devolver a música para o aparelho de antes travava tudo
