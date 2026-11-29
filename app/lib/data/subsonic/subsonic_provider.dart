@@ -3,22 +3,16 @@ import '../../domain/music_provider.dart';
 import 'subsonic_client.dart';
 import 'subsonic_parse.dart';
 
-/// O servidor monta o link com o endereço por onde o app entrou: em casa, o
-/// IP local, que não abre fora dela. Nesse caso, troca pelo endereço principal
-/// da conta (o de fora).
-Uri shareLinkForOutside(Uri link, {required String current, required String main}) {
-  final cur = Uri.parse(current), out = Uri.parse(main);
-  if (current == main || link.host != cur.host || link.port != cur.port) return link;
+/// O servidor monta o link com o endereço que ele enxerga (IP de casa, do
+/// docker, do proxy...), que muitas vezes não abre fora. Então o link sai
+/// sempre no endereço principal da conta; do servidor só se aproveita o
+/// `/share/<id>`.
+Uri shareLinkForOutside(Uri link, {required String main}) {
+  final i = link.path.lastIndexOf('/share/');
+  if (i < 0) return link;
+  final out = Uri.parse(main);
   final base = out.path.endsWith('/') ? out.path.substring(0, out.path.length - 1) : out.path;
-  final rest = link.path.startsWith(cur.path) ? link.path.substring(cur.path.length) : link.path;
-  // Uri novo (replace com port: null manteria a porta de casa).
-  return Uri(
-    scheme: out.scheme,
-    host: out.host,
-    port: out.hasPort ? out.port : null,
-    path: '$base$rest',
-    query: link.hasQuery ? link.query : null,
-  );
+  return out.replace(path: '$base${link.path.substring(i)}', query: link.hasQuery ? link.query : null);
 }
 
 class SubsonicProvider implements MusicProvider {
@@ -200,7 +194,7 @@ class SubsonicProvider implements MusicProvider {
     final share = (body['shares']?['share'] as List?)?.firstOrNull;
     final url = share is Map ? share['url'] as String? : null;
     if (url == null) throw SubsonicException('o servidor não devolveu o link');
-    return shareLinkForOutside(Uri.parse(url), current: client.baseUrl, main: client.remoteUrl);
+    return shareLinkForOutside(Uri.parse(url), main: client.remoteUrl);
   }
 
   @override
@@ -208,8 +202,13 @@ class SubsonicProvider implements MusicProvider {
     final body = await client.get('createPlaylist', {'name': name, 'songId': songIds});
     final p = body['playlist'];
     if (p is Map) return parsePlaylist(Map<String, dynamic>.from(p));
-    final all = await playlists();
-    return all.firstWhere((pl) => pl.name == name);
+    // Servidor antigo (Subsonic < 1.14) não devolve a criada: é a mais nova
+    // com esse nome. A primeira da lista podia ser outra da pessoa, e o
+    // aleatório smart salvo trocaria as músicas dela.
+    final mesmoNome = (await playlists()).where((pl) => pl.name == name).toList();
+    if (mesmoNome.isEmpty) throw StateError('o servidor não mostrou a playlist "$name" depois de criá-la');
+    int ms(Playlist pl) => pl.changed?.millisecondsSinceEpoch ?? 0;
+    return mesmoNome.reduce((a, b) => ms(b) >= ms(a) ? b : a);
   }
 
   @override
@@ -294,7 +293,8 @@ class SubsonicProvider implements MusicProvider {
           final body = await client.get('getSong', {'id': id});
           final m = body['song'];
           if (m is Map) out[id] = parseSong(Map<String, dynamic>.from(m));
-        } on SubsonicException {
+        } on SubsonicException catch (e) {
+          if (e.code == null) rethrow; // sem rede: não vale como "não existe"
           // Música apagada do servidor desde a última análise: pula.
         }
       }));

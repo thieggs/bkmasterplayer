@@ -234,7 +234,7 @@ class UpdateNotifier extends Notifier<UpdateState> {
       }
       if (!await dest.exists() || !await _matches(dest, asset)) {
         final part = File('${dest.path}.part');
-        await Dio().download(
+        await Dio(BaseOptions(connectTimeout: const Duration(seconds: 10), receiveTimeout: const Duration(seconds: 30))).download(
           asset.url,
           part.path,
           onReceiveProgress: (got, total) {

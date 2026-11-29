@@ -40,9 +40,8 @@ Future<Song?> currentVersion(MusicProvider p, Song old, {bool strict = false}) a
   // responde o id velho com as etiquetas dele.
   var isrc = old.isrc.toSet();
   if (isrc.isEmpty) {
-    try {
-      isrc = (await p.songsByIds([old.id])).firstOrNull?.isrc.toSet() ?? const {};
-    } catch (_) {}
+    // Erro de rede sobe (os chamadores tratam): ISRC vazio escolheria pela duração.
+    isrc = (await p.songsByIds([old.id])).firstOrNull?.isrc.toSet() ?? const {};
   }
   int gap(Song s) => old.duration == null || s.duration == null ? 0 : (s.duration! - old.duration!).inSeconds.abs();
   final all = found.values.toList();

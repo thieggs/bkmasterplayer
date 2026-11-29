@@ -165,5 +165,21 @@ void main() {
       addTearDown(c3.dispose);
       expect(c3.read(jamAllowlistProvider.notifier).allows('aparelho-1', pass), isTrue);
     });
+
+    test('upload da Festa: sem oferta aceita é barrado e passar do tamanho anunciado apaga o arquivo', () async {
+      expect(uploadOferecido('abc123', null), isFalse, reason: 'ninguém ofereceu esse arquivo');
+      expect(uploadOferecido(null, 10), isFalse);
+      expect(uploadOferecido('../etc', 10), isFalse, reason: 'id fora do formato');
+      expect(uploadOferecido('abc123', 10), isTrue);
+
+      final dir = await Directory.systemTemp.createTemp('jam_upload');
+      addTearDown(() => dir.delete(recursive: true));
+      final grande = File('${dir.path}/grande');
+      expect(await gravarComLimite(Stream.fromIterable([List.filled(6, 1), List.filled(6, 2)]), grande, 10), isFalse);
+      expect(grande.existsSync(), isFalse, reason: 'o pedaço gravado não pode ficar no disco');
+      final ok = File('${dir.path}/ok');
+      expect(await gravarComLimite(Stream.fromIterable([[1, 2, 3], [4, 5]]), ok, 5), isTrue);
+      expect(ok.readAsBytesSync(), [1, 2, 3, 4, 5]);
+    });
   });
 }

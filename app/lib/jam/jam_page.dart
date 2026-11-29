@@ -706,9 +706,6 @@ class _MySongsState extends ConsumerState<_MySongs> {
   }
 }
 
-/// Abre a Jam (usado pelo menu de aparelhos e pela biblioteca).
-void openJam(BuildContext context) => context.push('/jam');
-
 
 /// Pergunta o endereço da Festa e tenta entrar.
 Future<void> _perguntarEndereco(BuildContext context, WidgetRef ref) async {

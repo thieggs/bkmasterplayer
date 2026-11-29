@@ -368,7 +368,6 @@ class ServerInfo {
   bool get sonicSimilarity => supports('sonicSimilarity');
   bool get songLyrics => supports('songLyrics');
   bool get playbackReport => supports('playbackReport');
-  bool get apiKeyAuth => supports('apiKeyAuthentication');
   bool get transcoding => supports('transcoding');
 }
 

@@ -8,7 +8,7 @@ import '../src/rust/api/engine.dart' as engine;
 
 /// Copia os modelos de análise (assets) para uma pasta do app, que o motor
 /// lê direto do disco (no Android os assets ficam dentro do APK).
-Future<Directory> prepareModels() async {
+Future<void> prepareModels() async {
   final support = await getApplicationSupportDirectory();
   final dir = Directory('${support.path}/models');
   await dir.create(recursive: true);
@@ -16,10 +16,12 @@ Future<Directory> prepareModels() async {
     final file = File('${dir.path}/$name');
     final data = await rootBundle.load('assets/models/$name');
     if (!await file.exists() || await file.length() != data.lengthInBytes) {
-      await file.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+      // Grava ao lado e troca de uma vez: o motor nunca lê o modelo pela metade.
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+      await tmp.rename(file.path);
     }
   }
-  return dir;
 }
 
 engine.AutomixConfig automixConfig(AppSettings s) => engine.AutomixConfig(

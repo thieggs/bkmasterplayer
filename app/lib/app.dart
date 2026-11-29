@@ -222,7 +222,8 @@ class _PlayerAppState extends ConsumerState<PlayerApp> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(_routerProvider);
-    final settings = ref.watch(settingsProvider);
+    // Só o idioma: com os ajustes inteiros, cada passo da barra de volume reconstruía o app.
+    final locale = ref.watch(settingsProvider.select((s) => s.locale));
     // Mantém o controlador vivo desde o início (recebe eventos do motor).
     ref.watch(playerProvider.select((_) => 0));
     // Connect: anuncia este aparelho e aceita controle enquanto o app roda.
@@ -254,7 +255,7 @@ class _PlayerAppState extends ConsumerState<PlayerApp> {
       theme: AppTheme.build(light, prefs: ui),
       darkTheme: AppTheme.build(dark, prefs: ui),
       themeAnimationDuration: ui.animationDuration,
-      locale: settings.locale == null ? null : Locale(settings.locale!),
+      locale: locale == null ? null : Locale(locale),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
         AppLocalizations.delegate,

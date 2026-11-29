@@ -151,9 +151,11 @@ class SleepTimerNotifier extends Notifier<SleepTimerState> {
       return;
     }
     final f = left >= window ? 1.0 : left.inMilliseconds / window.inMilliseconds;
-    if ((f - _factor).abs() > 0.01 || (f == 1.0 && _factor != 1.0)) {
+    // Pausado não aplica nem anota: anotar sem aplicar deixava o volume preso
+    // baixo ao voltar a tocar (a conta achava que já estava em 1.0).
+    if (t.playing && ((f - _factor).abs() > 0.01 || (f == 1.0 && _factor != 1.0))) {
       _factor = f;
-      if (t.playing) t.fade(f);
+      t.fade(f);
     }
   }
 

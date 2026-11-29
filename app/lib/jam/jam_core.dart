@@ -91,6 +91,32 @@ const jamMaxSongsPerAdd = 50;
 /// player daqui não confundir com as da própria biblioteca.
 const jamHostPrefix = 'jamhost:';
 
+/// Upload só vale para um id bem formado que o convidado ofereceu e o dono aceitou.
+@visibleForTesting
+bool uploadOferecido(String? fid, int? expected) => fid != null && expected != null && RegExp(r'^[a-z0-9]{6,32}$').hasMatch(fid);
+
+/// Grava [body] em [out]; se passar de [expected] bytes (ou falhar), apaga o arquivo parcial e devolve false.
+@visibleForTesting
+Future<bool> gravarComLimite(Stream<List<int>> body, File out, int expected) async {
+  final sink = out.openWrite();
+  var size = 0;
+  try {
+    await for (final chunk in body) {
+      size += chunk.length;
+      if (size > expected) throw const FileSystemException('maior do que o anunciado');
+      sink.add(chunk);
+    }
+    await sink.close();
+    return true;
+  } catch (_) {
+    await sink.close();
+    try {
+      await out.delete();
+    } catch (_) {}
+    return false;
+  }
+}
+
 /// Bytes de uma imagem de verdade (JPEG, PNG, GIF, WebP, BMP)? Capa de arquivo
 /// só sai do aparelho se for imagem.
 bool looksLikeImage(List<int> b) {
@@ -543,6 +569,11 @@ class JamHostNotifier extends Notifier<JamHostState> implements JamLanRoutes {
       req.decision.complete(true);
       return req.decision.future;
     }
+    // Teto: um script na rede com ids sorteados enchia o dono de pedidos e avisos.
+    if (state.pending.length >= 10) {
+      req.decision.complete(false);
+      return req.decision.future;
+    }
     state = state.copyWith(pending: [...state.pending, req]);
     jamShowRequest?.call(req);
     // Sem resposta em 2 minutos: recusa.
@@ -591,7 +622,9 @@ class JamHostNotifier extends Notifier<JamHostState> implements JamLanRoutes {
       pass: m['k'] is String ? m['k'] as String : null,
     );
     final ok = await _decide(req);
-    if (!ok || !state.active) {
+    // Convidado que desistiu enquanto o dono decidia: o "fechou" já passou e o
+    // link nunca saberia, ficando como participante fantasma.
+    if (!ok || !state.active || ws.readyState != WebSocket.open) {
       try {
         ws.add(jsonEncode({'t': 'rejected'}));
         await sub.cancel();
@@ -612,32 +645,16 @@ class JamHostNotifier extends Notifier<JamHostState> implements JamLanRoutes {
     final fid = req.uri.queryParameters['f'];
     // Só o arquivo que o convidado ofereceu e o dono aceitou, até o tamanho anunciado.
     final expected = fid == null ? null : link?.expectedUploads.remove(fid);
-    if (link == null || fid == null || expected == null || !RegExp(r'^[a-z0-9]{6,32}$').hasMatch(fid)) {
+    if (link == null || !uploadOferecido(fid, expected)) {
       req.response.statusCode = 403;
       await req.response.close();
       return;
     }
-    final out = File(p.join(_dir.path, fid));
-    final sink = out.openWrite();
-    var size = 0;
-    try {
-      await for (final chunk in req) {
-        size += chunk.length;
-        if (size > expected) throw const FileSystemException('maior do que o anunciado');
-        sink.add(chunk);
-      }
-      await sink.close();
-      req.response.statusCode = 200;
-      await req.response.close();
-      link.fileArrived(fid, out.path);
-    } catch (_) {
-      await sink.close();
-      try {
-        await out.delete();
-      } catch (_) {}
-      req.response.statusCode = 400;
-      await req.response.close();
-    }
+    final out = File(p.join(_dir.path, fid!));
+    final ok = await gravarComLimite(req, out, expected!);
+    req.response.statusCode = ok ? 200 : 400;
+    await req.response.close();
+    if (ok) link.fileArrived(fid, out.path);
   }
 
   void _attach(JamLink link) {
@@ -766,8 +783,13 @@ class JamHostNotifier extends Notifier<JamHostState> implements JamLanRoutes {
       return;
     }
     final j = Map<String, dynamic>.from(offer['song'] as Map? ?? const {});
+    // Dado do convidado: campo de tipo errado vira null (um cast estouraria
+    // depois do rename, e a música nunca entraria na fila).
+    String? str(String k) => j[k] is String ? j[k] as String : null;
     // Formato pela extensão do nome original (o arquivo chega sem extensão).
-    final ext = (j['suffix'] as String?)?.replaceAll(RegExp(r'[^a-z0-9]'), '') ?? 'mp3';
+    // Minúscula antes do filtro: "MP3" virava "" e o arquivo ficava sem extensão.
+    final limpa = str('suffix')?.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '') ?? '';
+    final ext = limpa.isEmpty ? 'mp3' : limpa;
     final target = '$path.$ext';
     await File(path).rename(target);
     String? cover;
@@ -781,9 +803,9 @@ class JamHostNotifier extends Notifier<JamHostState> implements JamLanRoutes {
     }
     final song = Song(
       id: 'jam:$fid',
-      title: j['title'] as String? ?? 'Música de ${pa.name}',
-      artist: j['artist'] as String?,
-      album: j['album'] as String?,
+      title: str('title') ?? 'Música de ${pa.name}',
+      artist: str('artist'),
+      album: str('album'),
       duration: j['duration'] is int ? Duration(milliseconds: j['duration'] as int) : null,
       suffix: ext,
       coverArt: cover,

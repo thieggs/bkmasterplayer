@@ -55,8 +55,6 @@ class DesktopIntegration with TrayListener, WindowListener {
   Timer? _menuTimer;
   String? _lastMenuKey;
 
-  static bool get supported => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
-
   Future<void> init() async {
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
@@ -126,6 +124,7 @@ class DesktopIntegration with TrayListener, WindowListener {
   Future<void> quit() async {
     engine.playerStop();
     await _removeTray();
+    container.read(playerProvider.notifier).flushVolume();
     exit(0);
   }
 

@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/json_file.dart';
 import '../core/providers.dart';
 import '../domain/models.dart';
 import '../player/player_controller.dart';
@@ -82,22 +82,23 @@ class OfflineStore extends Notifier<List<OfflineCollection>> {
 
   @override
   List<OfflineCollection> build() {
-    try {
-      if (_file.existsSync()) {
-        final list = jsonDecode(_file.readAsStringSync()) as List;
-        return list.map((e) => OfflineCollection.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-      }
-    } catch (e) {
-      debugPrint('offline.json ilegível: $e');
-    }
-    return const [];
+    final j = lerJsonOuIsola(_file);
+    return [
+      if (j is List)
+        for (final e in j) ?_item(e),
+    ];
   }
 
-  Future<void> _save() async {
-    final tmp = File('${_file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(state.map((c) => c.toJson()).toList()));
-    await tmp.rename(_file.path);
+  static OfflineCollection? _item(Object? e) {
+    try {
+      return OfflineCollection.fromJson(Map<String, dynamic>.from(e as Map));
+    } catch (err) {
+      debugPrint('offline.json: item ruim pulado: $err');
+      return null;
+    }
   }
+
+  Future<void> _save() => gravarJson(_file, state.map((c) => c.toJson()).toList());
 
   bool contains(String id) => state.any((c) => c.id == id);
 

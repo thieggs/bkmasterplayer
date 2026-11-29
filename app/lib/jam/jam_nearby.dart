@@ -270,7 +270,7 @@ class _NearbyLink implements JamLink {
 
   final _messages = StreamController<Map<String, dynamic>>();
   final _files = StreamController<(String, String)>.broadcast();
-  final _chunks = <int, List<Uint8List?>>{};
+  final _chunks = <int, Map<int, Uint8List>>{};
   final _rnd = Random();
 
   // Arquivos: o id da Jam chega numa mensagem; o arquivo, num evento à parte.
@@ -317,11 +317,16 @@ class _NearbyLink implements JamLink {
     } else if (data[0] == 1 && data.length > 9) {
       final h = ByteData.sublistView(data, 0, 9);
       final msgId = h.getUint32(1), idx = h.getUint16(5), count = h.getUint16(7);
-      final parts = _chunks.putIfAbsent(msgId, () => List<Uint8List?>.filled(count, null));
-      if (idx < parts.length) parts[idx] = data.sublist(9);
-      if (parts.every((x) => x != null)) {
+      // 256 pedaços = 7,6 MB, folga para qualquer mensagem real; sem teto, um
+      // convidado anunciava 65.535 pedaços e enchia a memória do dono (~2 GB).
+      if (idx >= count || count > 256) return;
+      // Chega em ordem: mensagem nova descarta a incompleta anterior.
+      if (!_chunks.containsKey(msgId)) _chunks.clear();
+      final parts = _chunks.putIfAbsent(msgId, () => {});
+      parts[idx] = data.sublist(9);
+      if (parts.length == count) {
         _chunks.remove(msgId);
-        whole = Uint8List.fromList([for (final x in parts) ...x!]);
+        whole = Uint8List.fromList([for (var i = 0; i < count; i++) ...parts[i]!]);
       }
     }
     if (whole == null) return;
@@ -338,6 +343,12 @@ class _NearbyLink implements JamLink {
   }
 
   void _onFile(int pid, String path) {
+    // Arquivo sem a mensagem `_file` dele fica esperando; as músicas vão uma
+    // por vez, então mais de 4 esperando é lixo de quem manda (até 210 MB cada).
+    if (_pathOf.length >= 4) {
+      File(path).delete().ignore();
+      return;
+    }
     _pathOf[pid] = path;
     _maybeFile(pid);
   }

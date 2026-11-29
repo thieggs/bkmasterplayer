@@ -80,12 +80,18 @@ Future<String?> chooseMusicFolder(BuildContext context) async {
 /// Roda [task] (uma varredura) mostrando quantos arquivos já foram lidos.
 Future<T> runWithScanProgress<T>(BuildContext context, Future<T> Function() task) async {
   final nav = Navigator.of(context, rootNavigator: true);
-  final dialog = showDialog<void>(context: context, barrierDismissible: false, builder: (_) => const _ScanDialog());
+  // Rota própria: o pop genérico fecharia outro diálogo que abrisse por cima (ex.: aviso de atualização).
+  final route = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    themes: InheritedTheme.capture(from: context, to: nav.context),
+    builder: (_) => const _ScanDialog(),
+  );
+  unawaited(nav.push(route));
   try {
     return await task();
   } finally {
-    nav.pop();
-    await dialog;
+    if (route.isActive) nav.removeRoute(route);
   }
 }
 

@@ -319,7 +319,6 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
   final _controllers = <_Controller>{};
   final _failures = <String, List<DateTime>>{};
   final _statusNonces = NonceGuard();
-  int _queueVersion = 0;
   List<InternetAddress>? _broadcasts;
   DateTime _broadcastsAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -649,11 +648,11 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     if (parsed == null) return null;
     final (host, port) = parsed;
     final info = await _info(host, port);
-    if (info == null || info['uh'] != _uh || info['id'] == _me?.id) return null;
+    if (info == null || info['uh'] != _uh || info['id'] is! String || info['id'] == _me?.id) return null;
     final d = ConnectDevice(
       id: info['id'] as String,
-      name: info['n'] as String? ?? host,
-      platform: info['p'] as String? ?? '',
+      name: info['n'] is String ? info['n'] as String : host,
+      platform: info['p'] is String ? info['p'] as String : '',
       host: host,
       port: port,
       seen: DateTime.now(),
@@ -676,7 +675,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
         final i = state.indexWhere((x) => x.id == d.id);
         if (i >= 0) {
           final list = List.of(state);
-          list[i] = list[i].copyWith(name: info['n'] as String?, seen: DateTime.now());
+          list[i] = list[i].copyWith(name: info['n'] is String ? info['n'] as String : null, seen: DateTime.now());
           state = list;
         }
       }
@@ -825,7 +824,6 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
 
   Map<String, dynamic> _queueMessage(PlayerState s) => {
     't': 'queue',
-    'qv': _queueVersion,
     'items': [
       for (final q in s.queue) {'u': q.uid, 's': q.song.toJson()},
     ],
@@ -837,7 +835,6 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     final mix = s.mix;
     return {
       't': 'state',
-      'qv': _queueVersion,
       'i': s.index,
       'pl': s.playing,
       'bf': s.buffering,
@@ -857,7 +854,6 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
   }
 
   void _pushState(PlayerState? prev, PlayerState next) {
-    if (!identical(prev?.queue, next.queue)) _queueVersion++;
     if (_controllers.isEmpty) return;
     final queue = !identical(prev?.queue, next.queue) ? jsonEncode(_queueMessage(next)) : null;
     final st = jsonEncode(_stateMessage(next));

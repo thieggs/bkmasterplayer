@@ -232,21 +232,21 @@ class _ModelTileState extends ConsumerState<_ModelTile> {
       _downloading = true;
       _progress = 0;
     });
+    // Capturado antes do await: a pessoa pode sair da tela durante o download.
+    final settings = ref.read(settingsProvider.notifier);
     _poll = Timer.periodic(const Duration(milliseconds: 300), (_) {
+      if (!mounted) return;
       setState(() => _progress = engine.playerModelDownloadProgress() / 1000);
     });
     try {
       await engine.playerDownloadFullModel();
-      final s = ref.read(settingsProvider);
-      if (s.analysisModel == AnalysisModelSetting.small) {
-        ref.read(settingsProvider.notifier).update((x) => x.copyWith(analysisModel: AnalysisModelSetting.full));
-      }
+      settings.update((x) => x.analysisModel == AnalysisModelSetting.small ? x.copyWith(analysisModel: AnalysisModelSetting.full) : x);
       if (mounted) showSnack(context, l10n.modelDownloaded);
     } catch (e) {
       if (mounted) showSnack(context, '${l10n.modelDownloadFailed}: $e');
     } finally {
       _poll?.cancel();
-      ref.invalidate(deviceProfileProvider);
+      if (mounted) ref.invalidate(deviceProfileProvider);
       if (mounted) setState(() => _downloading = false);
     }
   }

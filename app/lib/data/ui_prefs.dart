@@ -223,10 +223,6 @@ class UiPrefs {
 
   /// Segundos de música por volta do disco: o padrão é a volta de um LP de
   /// 33⅓ RPM (1,8 s), a mesma de um disco de verdade.
-  /// Opções de "quanto dá para voltar girando", em segundos (0 = a música
-  /// inteira).
-  static const vinylMemoryChoices = [0.0, 12.0, 60.0, 180.0];
-
   /// Deslize do disco ao soltar o dedo, em segundos (0 = para na hora).
   static const defaultVinylGlide = 0.6;
   static const maxVinylGlide = 3.0;

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/format.dart';
+import '../core/json_file.dart';
 import 'ui_prefs.dart';
 
 /// Pasta das imagens de fundo dos temas.
@@ -138,9 +140,9 @@ class ThemeLibrary {
   BkTheme? byId(String? id) => id == null ? null : all.where((t) => t.id == id).firstOrNull;
 
   Future<void> load() async {
+    // Ilegível vira themes.json.bad (lerJsonOuIsola): salvar depois não apaga a única cópia.
+    final j = lerJsonOuIsola(_file);
     try {
-      if (!await _file.exists()) return;
-      final j = jsonDecode(await _file.readAsString());
       _user = [for (final t in (j is Map ? j['themes'] : null) as List? ?? const []) ?_parse(t, keepId: true)];
     } catch (_) {
       _user = [];
@@ -149,9 +151,7 @@ class ThemeLibrary {
 
   Future<void> _save() async {
     await Directory(_dir).create(recursive: true);
-    final tmp = File('${_file.path}.tmp');
-    await tmp.writeAsString(jsonEncode({'version': 1, 'themes': [for (final t in _user) t.toJson()]}), flush: true);
-    await tmp.rename(_file.path);
+    await gravarJson(_file, {'version': 1, 'themes': [for (final t in _user) t.toJson()]});
   }
 
   /// Tema válido a partir de um JSON qualquer (nome curto, campos validados).
@@ -300,8 +300,7 @@ class ThemeLibrary {
   Future<void> autoBackup(UiPrefs current, {DateTime? now}) async {
     await _backups.create(recursive: true);
     final t = now ?? DateTime.now();
-    String two(int n) => n.toString().padLeft(2, '0');
-    final stamp = '${t.year}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}${two(t.second)}-${t.millisecond}';
+    final stamp = '${t.year}${twoDigits(t.month)}${twoDigits(t.day)}-${twoDigits(t.hour)}${twoDigits(t.minute)}${twoDigits(t.second)}-${t.millisecond}';
     await File(p.join(_backups.path, 'auto-$stamp.bkbackup.json')).writeAsString(await exportBackup(current), flush: true);
     final all = await autoBackups();
     for (final old in all.skip(keepAutoBackups)) {

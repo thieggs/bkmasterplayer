@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'format.dart';
+
 /// Registro do app para relatório de problemas: erros (do Flutter e das
 /// tarefas em segundo plano) e os avisos que o app já escreve (debugPrint).
 /// Tudo passa por [redactSecrets] antes de ir para a memória ou o disco:
@@ -58,8 +60,7 @@ class AppLog {
 
   void add(String level, String message) {
     final now = DateTime.now();
-    String two(int n) => n.toString().padLeft(2, '0');
-    final stamp = '${now.year}-${two(now.month)}-${two(now.day)} ${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
+    final stamp = '${now.year}-${twoDigits(now.month)}-${twoDigits(now.day)} ${twoDigits(now.hour)}:${twoDigits(now.minute)}:${twoDigits(now.second)}';
     final clean = redactSecrets(message).trimRight();
     if (level == 'erro') errors++;
     for (final (i, part) in clean.split('\n').indexed) {

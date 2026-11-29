@@ -10,6 +10,7 @@ import '../core/providers.dart';
 import '../domain/models.dart';
 import '../domain/music_provider.dart';
 import 'offline_store.dart';
+import 'subsonic/subsonic_client.dart';
 import '../src/rust/api/recommend.dart' as rust;
 
 /// Jeitos de medir "parecida". A conta de cada um mora no motor
@@ -284,17 +285,16 @@ class RecommendNotifier extends Notifier<RecommendState> implements LocalSimilar
       return const [];
     }
     if (pool != null) return [for (final id in ids) ?porId[id]];
-    try {
-      final r = await ref.read(musicProvider).songsByIds(ids);
-      if (r.isNotEmpty) return r;
-    } catch (e) {
-      debugPrint('vetores: não deu para buscar as músicas: $e');
-    }
+    // Do cache: a rádio pede a mesma âncora cada vez mais fundo (20, 40, …).
+    final r = await _byIds(ids);
+    if (r != null && r.isNotEmpty) return [for (final id in ids) ?r[id]];
     // Sem servidor (offline): sugere entre as que estão baixadas, que são as
     // únicas que dá para tocar agora.
     final baixadas = downloaded();
-    if (baixadas.isEmpty) return const [];
-    return similar(seed, style: s, count: count, pool: baixadas);
+    final off = baixadas.isEmpty ? const <Song>[] : await similar(seed, style: s, count: count, pool: baixadas);
+    // Vazio aqui não é "música desconhecida": a rádio precisa saber a diferença.
+    if (r == null && off.isEmpty) throw SubsonicException('sem rede');
+    return off;
   }
 
   // ---- Aleatório smart (ver `player/smart_session.dart`) ----
@@ -313,7 +313,7 @@ class RecommendNotifier extends Notifier<RecommendState> implements LocalSimilar
           _songCache[s.id] = s;
         }
       } catch (e) {
-        debugPrint('aleatório smart: não deu para buscar as músicas: $e');
+        debugPrint('vetores: não deu para buscar as músicas: $e');
         return null;
       }
       while (_songCache.length > 1500) {

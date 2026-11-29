@@ -22,9 +22,6 @@ class Portal {
   /// para poder tocar música.
   static const _timeout = Duration(seconds: 8);
 
-  /// De quanto em quanto tempo, no máximo, vale perguntar de novo.
-  static const minBetweenLookups = Duration(seconds: 20);
-
   /// Baixa e confere o anúncio de [portalUrl].
   ///
   /// [pinnedKey] é a chave fixada na primeira vez (`null` quando ainda não

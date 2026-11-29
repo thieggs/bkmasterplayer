@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../connect/connect_service.dart';
+import '../core/json_file.dart';
 import '../core/providers.dart';
 import '../data/current_version.dart';
 import '../data/recommend.dart';
@@ -145,7 +145,6 @@ class PlayerState {
   bool get elsewhere => remoteDevice != null || jamHost != null;
 
   QueueItem? get current => index >= 0 && index < queue.length ? queue[index] : null;
-  bool get hasNext => index + 1 < queue.length || repeat != LoopMode.off;
 
   PlayerState copyWith({
     List<QueueItem>? queue,
@@ -304,6 +303,7 @@ class PlayerController extends Notifier<PlayerState> {
     ref.onDispose(() {
       _saveTimer?.cancel();
       _syncTimer?.cancel();
+      _volumeSave?.cancel();
       // A conexão com o aparelho controlado não pode avisar um player que já foi.
       _remoteSub?.cancel();
       _remote?.close();
@@ -322,6 +322,8 @@ class PlayerController extends Notifier<PlayerState> {
   Duration? _resumeAt;
   Timer? _saveTimer;
   Timer? _syncTimer;
+  Timer? _volumeSave;
+  double? _volumePendente;
   DateTime _lastPositionSave = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastServerSync = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -372,9 +374,7 @@ class PlayerController extends Notifier<PlayerState> {
       'queue': items.map((q) => q.song.toJson()).toList(),
     };
     try {
-      final tmp = File('${_queueFile.path}.tmp');
-      await tmp.writeAsString(jsonEncode(data));
-      await tmp.rename(_queueFile.path);
+      await gravarJson(_queueFile, data);
       _savedQueue = queue;
       _savedStart = start;
       _savedLength = items.length;
@@ -396,14 +396,12 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<void> _writePosition(String account, int index) async {
     try {
-      final tmp = File('${_positionFile.path}.tmp');
-      await tmp.writeAsString(jsonEncode({
+      await gravarJson(_positionFile, {
         'account': account,
         'stamp': _savedStamp,
         'index': index,
         'position': state.position.inMilliseconds,
-      }));
-      await tmp.rename(_positionFile.path);
+      });
     } catch (e) {
       debugPrint('salvando posição: $e');
     }
@@ -849,7 +847,7 @@ class PlayerController extends Notifier<PlayerState> {
       final i = state.queue.indexWhere((q) => q.uid == item.uid);
       if (i < 0) return;
       final items = perto.map(_item).toList();
-      _unshuffled?.addAll(items);
+      _keepOriginal(item, items);
       _smartUids.addAll(items.map((e) => e.uid));
       state = state.copyWith(queue: List.of(state.queue)..insertAll(i + 1, items));
       _scheduleNext();
@@ -1040,7 +1038,7 @@ class PlayerController extends Notifier<PlayerState> {
     final items = songs.map(_item).toList();
     if (_smartOn) _pickedUids.addAll(items.map((e) => e.uid));
     final q = List.of(state.queue)..insertAll(state.index + 1, items);
-    _unshuffled?.addAll(items);
+    _keepOriginal(state.current, items);
     state = state.copyWith(queue: q);
     if (state.current == null) {
       _startAt(state.index + 1);
@@ -1094,8 +1092,22 @@ class PlayerController extends Notifier<PlayerState> {
   void clearUpcoming() {
     if (_fwd('clearUpcoming')) return;
     if (state.current == null) return;
-    state = state.copyWith(queue: state.queue.sublist(0, state.index + 1));
+    final kept = state.queue.sublist(0, state.index + 1);
+    // Senão desligar o aleatório trazia de volta as que foram limpas.
+    final keep = {for (final e in kept) e.uid};
+    _unshuffled?.retainWhere((e) => keep.contains(e.uid));
+    state = state.copyWith(queue: kept);
     _scheduleNext();
+  }
+
+  /// Fila na ordem original (volta quando o aleatório desliga): o que entrou
+  /// logo depois de [after] na fila embaralhada entra logo depois dele lá
+  /// também, e não no fim.
+  void _keepOriginal(QueueItem? after, List<QueueItem> items) {
+    final u = _unshuffled;
+    if (u == null) return;
+    final j = after == null ? -1 : u.indexWhere((e) => e.uid == after.uid);
+    u.insertAll(j < 0 ? u.length : j + 1, items);
   }
 
   void toggleShuffle() {
@@ -1223,6 +1235,23 @@ class PlayerController extends Notifier<PlayerState> {
     }
     engine.playerSetVolume(volume: _gain(vol));
     state = state.copyWith(volume: vol);
+    // Grava quando para de mexer: arrastar a barra regravava os ajustes inteiros dezenas de vezes.
+    _volumeSave?.cancel();
+    _volumePendente = vol;
+    _volumeSave = Timer(const Duration(milliseconds: 500), _salvaVolume);
+  }
+
+  /// Grava já o volume que ainda espera o debounce. Chamar antes de [exit], senão a última mudança some.
+  void flushVolume() {
+    if (_volumeSave?.isActive != true) return;
+    _volumeSave!.cancel();
+    _salvaVolume();
+  }
+
+  void _salvaVolume() {
+    final vol = _volumePendente;
+    if (vol == null) return;
+    _volumePendente = null;
     ref.read(settingsProvider.notifier).update((s) => s.copyWith(volume: vol));
   }
 
@@ -1627,6 +1656,7 @@ class PlayerController extends Notifier<PlayerState> {
           windowManager.focus();
         }
       case engine.MediaAction_Quit():
+        flushVolume();
         exit(0);
     }
   }
@@ -1710,8 +1740,7 @@ class PlayerController extends Notifier<PlayerState> {
       if (cands.isEmpty || !state.dj) return;
       final here = state.insights[cur.uid];
       final hereBpm = here?.reliable == true ? here?.bpm : cur.song.bpm?.toDouble();
-      final conn = await Connectivity().checkConnectivity();
-      final mobileData = conn.contains(ConnectivityResult.mobile) && !conn.contains(ConnectivityResult.wifi);
+      final mobileData = ref.read(meteredProvider);
       final top = cands.take(5).toList();
       final analyzed = <String, TrackInsight>{};
       // Espera as análises só enquanto sobra tempo antes do fim da atual (o
@@ -1769,7 +1798,11 @@ class PlayerController extends Notifier<PlayerState> {
       _jamUids.addAll(items.map((e) => e.uid));
     }
     final q = List.of(state.queue)..insertAll(at, items);
-    _unshuffled?.addAll(items);
+    if (atEnd) {
+      _unshuffled?.addAll(items);
+    } else {
+      _keepOriginal(at > 0 ? state.queue[at - 1] : null, items);
+    }
     state = state.copyWith(queue: q, index: state.index < 0 ? 0 : state.index);
     if (state.current == null || (!state.playing && !state.buffering && !_engineHasTrack)) {
       _startAt(at);
@@ -2083,6 +2116,9 @@ class PlayerController extends Notifier<PlayerState> {
     _unshuffled = null;
     // O que o outro aparelho aprendeu ficou lá: aqui recomeça a partir da atual.
     _dropSmart();
+    // A rádio daqui era de outra semente: se veio ligada, recomeça desta fila.
+    _radioSession = null;
+    _radioStyle = null;
     if (smart) _smart = SmartSession(seed: items[i].song);
     state = state.copyWith(queue: items, shuffle: shuffle, repeat: repeat, radio: radio, smart: smart, clearMessage: true);
     if (play) {

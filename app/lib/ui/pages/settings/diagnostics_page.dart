@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/diagnostics.dart';
+import '../../../core/format.dart';
 import '../../../core/providers.dart';
 import '../../../l10n/l10n.dart';
 import '../../actions.dart';
@@ -59,8 +60,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
 
   String _fileName() {
     final n = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return 'bkmasterplayer-diagnostico-${n.year}${two(n.month)}${two(n.day)}-${two(n.hour)}${two(n.minute)}.txt';
+    return 'bkmasterplayer-diagnostico-${n.year}${twoDigits(n.month)}${twoDigits(n.day)}-${twoDigits(n.hour)}${twoDigits(n.minute)}.txt';
   }
 
   Future<void> _copy() async {

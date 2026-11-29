@@ -19,9 +19,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Player open source para servidores OpenSubsonic (Navidrome), com AudioMuse-AI e AutoMix. Licença MIT.';
 
   @override
-  String get accentColor => 'Cor de destaque';
-
-  @override
   String get addedToPlaylist => 'Adicionado à playlist';
 
   @override
@@ -47,9 +44,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get albums => 'Álbuns';
-
-  @override
-  String get appearance => 'Aparência';
 
   @override
   String get artist => 'Artista';
@@ -110,9 +104,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dynamicColor => 'Cores da capa';
-
-  @override
-  String get dynamicColorHint => 'O tema acompanha a capa da música tocando';
 
   @override
   String get favorite => 'Favoritar';
@@ -570,9 +561,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get analysisServerTest => 'Testar';
 
   @override
-  String get analysisServerRemove => 'Desligar';
-
-  @override
   String get analysisServerChange => 'Trocar endereço';
 
   @override
@@ -734,9 +722,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nextMix => 'Próxima transição';
 
   @override
-  String get analyzedBpm => 'BPM analisado';
-
-  @override
   String get crossfadeAutomixNote =>
       'Com o AutoMix ligado, o crossfade só vale quando ele está desativado.';
 
@@ -802,17 +787,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get customize => 'Personalizar';
 
   @override
-  String get customizeHint =>
-      'Tema, capas, tela tocando agora, layout, botões e perfis';
-
-  @override
   String get amoled => 'Preto puro (AMOLED)';
 
   @override
   String get amoledHint => 'Fundo totalmente preto no tema escuro';
-
-  @override
-  String get usePalette => 'Usar a paleta de cores';
 
   @override
   String get cornerRadius => 'Arredondamento dos cantos';
@@ -995,9 +973,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Espaço: tocar/pausar • Ctrl+→/←: próxima/anterior • Shift+→/←: ±10 s • Ctrl+F: buscar';
 
   @override
-  String get profiles => 'Perfis visuais';
-
-  @override
   String get exportProfile => 'Exportar perfil';
 
   @override
@@ -1019,9 +994,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get profileInvalid =>
       'A área de transferência não tem um perfil válido';
-
-  @override
-  String get resetAppearance => 'Restaurar aparência padrão';
 
   @override
   String get volume => 'Volume';
@@ -1070,12 +1042,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get mixSimple => 'simples';
 
   @override
-  String get automixOffTap => 'AutoMix desligado — clique para ligar';
-
-  @override
-  String get automixOnTap => 'Clique para desligar o AutoMix';
-
-  @override
   String get automixOnWaiting => 'AutoMix ligado — analisando a próxima música';
 
   @override
@@ -1106,9 +1072,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get portalHint =>
       'Um endereço fixo que diz onde o servidor está agora. Quando o endereço do servidor muda, o app descobre o novo sozinho.';
-
-  @override
-  String get portalNone => 'sem portal: o endereço do servidor é fixo';
 
   @override
   String get portalFingerprint => 'Impressão digital';
@@ -1640,9 +1603,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get jamClose => 'Fechar';
 
   @override
-  String get jamScanQr => 'Ler QR';
-
-  @override
   String get jamQrHint =>
       'Aponte a câmera do celular para este código — ele abre o app e entra na Festa.';
 
@@ -1767,12 +1727,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get leaveJam => 'Sair';
 
   @override
-  String get upNext => 'Próximas';
-
-  @override
-  String get jamAdd => 'Adicionar';
-
-  @override
   String get jamMine => 'Minhas';
 
   @override
@@ -1841,9 +1795,6 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get jamInOne => 'Você está numa Festa';
 
   @override
   String get jamMenuHint => 'Tocar junto com quem está perto';
@@ -2325,9 +2276,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get themeAuto => 'Automático';
 
   @override
-  String get themeModified => 'modificado';
-
-  @override
   String get saveAsTheme => 'Salvar o visual atual como tema';
 
   @override
@@ -2439,9 +2387,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get openOnLastFm => 'Ver no Last.fm';
-
-  @override
-  String get automixStatus => 'Estado do AutoMix';
 
   @override
   String get automixTapStatus => 'Toque para ver o estado do AutoMix';

@@ -46,9 +46,12 @@ class OnlineLyrics {
       }
     } catch (_) {}
     String? lrc;
+    var falhou = false; // rede caiu != "não existe": não grava "missed"
     try {
       lrc = await _lrclib(song, artist);
-    } catch (_) {}
+    } catch (_) {
+      falhou = true;
+    }
     if (lrc != null && lrc.trim().isNotEmpty) {
       await _save(file, {'lrc': lrc, 'source': 'LRCLIB'});
       return parseLrc(lrc)?.withSource('LRCLIB');
@@ -56,8 +59,10 @@ class OnlineLyrics {
     try {
       final mxm = await _musixmatch(song, artist);
       if (mxm != null) return mxm;
-    } catch (_) {}
-    await _save(file, {'missed': DateTime.now().millisecondsSinceEpoch});
+    } catch (_) {
+      falhou = true;
+    }
+    if (!falhou) await _save(file, {'missed': DateTime.now().millisecondsSinceEpoch});
     return null;
   }
 

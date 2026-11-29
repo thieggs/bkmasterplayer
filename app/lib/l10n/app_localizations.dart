@@ -116,12 +116,6 @@ abstract class AppLocalizations {
   /// **'Player open source para servidores OpenSubsonic (Navidrome), com AudioMuse-AI e AutoMix. Licença MIT.'**
   String get aboutText;
 
-  /// No description provided for @accentColor.
-  ///
-  /// In pt, this message translates to:
-  /// **'Cor de destaque'**
-  String get accentColor;
-
   /// No description provided for @addedToPlaylist.
   ///
   /// In pt, this message translates to:
@@ -169,12 +163,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Álbuns'**
   String get albums;
-
-  /// No description provided for @appearance.
-  ///
-  /// In pt, this message translates to:
-  /// **'Aparência'**
-  String get appearance;
 
   /// No description provided for @artist.
   ///
@@ -289,12 +277,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Cores da capa'**
   String get dynamicColor;
-
-  /// No description provided for @dynamicColorHint.
-  ///
-  /// In pt, this message translates to:
-  /// **'O tema acompanha a capa da música tocando'**
-  String get dynamicColorHint;
 
   /// No description provided for @favorite.
   ///
@@ -1100,12 +1082,6 @@ abstract class AppLocalizations {
   /// **'Testar'**
   String get analysisServerTest;
 
-  /// No description provided for @analysisServerRemove.
-  ///
-  /// In pt, this message translates to:
-  /// **'Desligar'**
-  String get analysisServerRemove;
-
   /// No description provided for @analysisServerChange.
   ///
   /// In pt, this message translates to:
@@ -1375,12 +1351,6 @@ abstract class AppLocalizations {
   /// **'Próxima transição'**
   String get nextMix;
 
-  /// No description provided for @analyzedBpm.
-  ///
-  /// In pt, this message translates to:
-  /// **'BPM analisado'**
-  String get analyzedBpm;
-
   /// No description provided for @crossfadeAutomixNote.
   ///
   /// In pt, this message translates to:
@@ -1501,12 +1471,6 @@ abstract class AppLocalizations {
   /// **'Personalizar'**
   String get customize;
 
-  /// No description provided for @customizeHint.
-  ///
-  /// In pt, this message translates to:
-  /// **'Tema, capas, tela tocando agora, layout, botões e perfis'**
-  String get customizeHint;
-
   /// No description provided for @amoled.
   ///
   /// In pt, this message translates to:
@@ -1518,12 +1482,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Fundo totalmente preto no tema escuro'**
   String get amoledHint;
-
-  /// No description provided for @usePalette.
-  ///
-  /// In pt, this message translates to:
-  /// **'Usar a paleta de cores'**
-  String get usePalette;
 
   /// No description provided for @cornerRadius.
   ///
@@ -1849,12 +1807,6 @@ abstract class AppLocalizations {
   /// **'Espaço: tocar/pausar • Ctrl+→/←: próxima/anterior • Shift+→/←: ±10 s • Ctrl+F: buscar'**
   String get shortcutsList;
 
-  /// No description provided for @profiles.
-  ///
-  /// In pt, this message translates to:
-  /// **'Perfis visuais'**
-  String get profiles;
-
   /// No description provided for @exportProfile.
   ///
   /// In pt, this message translates to:
@@ -1896,12 +1848,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'A área de transferência não tem um perfil válido'**
   String get profileInvalid;
-
-  /// No description provided for @resetAppearance.
-  ///
-  /// In pt, this message translates to:
-  /// **'Restaurar aparência padrão'**
-  String get resetAppearance;
 
   /// No description provided for @volume.
   ///
@@ -1987,18 +1933,6 @@ abstract class AppLocalizations {
   /// **'simples'**
   String get mixSimple;
 
-  /// No description provided for @automixOffTap.
-  ///
-  /// In pt, this message translates to:
-  /// **'AutoMix desligado — clique para ligar'**
-  String get automixOffTap;
-
-  /// No description provided for @automixOnTap.
-  ///
-  /// In pt, this message translates to:
-  /// **'Clique para desligar o AutoMix'**
-  String get automixOnTap;
-
   /// No description provided for @automixOnWaiting.
   ///
   /// In pt, this message translates to:
@@ -2058,12 +1992,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Um endereço fixo que diz onde o servidor está agora. Quando o endereço do servidor muda, o app descobre o novo sozinho.'**
   String get portalHint;
-
-  /// No description provided for @portalNone.
-  ///
-  /// In pt, this message translates to:
-  /// **'sem portal: o endereço do servidor é fixo'**
-  String get portalNone;
 
   /// No description provided for @portalFingerprint.
   ///
@@ -2947,12 +2875,6 @@ abstract class AppLocalizations {
   /// **'Fechar'**
   String get jamClose;
 
-  /// No description provided for @jamScanQr.
-  ///
-  /// In pt, this message translates to:
-  /// **'Ler QR'**
-  String get jamScanQr;
-
   /// No description provided for @jamQrHint.
   ///
   /// In pt, this message translates to:
@@ -3145,18 +3067,6 @@ abstract class AppLocalizations {
   /// **'Sair'**
   String get leaveJam;
 
-  /// No description provided for @upNext.
-  ///
-  /// In pt, this message translates to:
-  /// **'Próximas'**
-  String get upNext;
-
-  /// No description provided for @jamAdd.
-  ///
-  /// In pt, this message translates to:
-  /// **'Adicionar'**
-  String get jamAdd;
-
   /// No description provided for @jamMine.
   ///
   /// In pt, this message translates to:
@@ -3264,12 +3174,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'{count, plural, =1{1 música indo para a Festa} other{{count} músicas indo para a Festa}}'**
   String jamSentToParty(int count);
-
-  /// No description provided for @jamInOne.
-  ///
-  /// In pt, this message translates to:
-  /// **'Você está numa Festa'**
-  String get jamInOne;
 
   /// No description provided for @jamMenuHint.
   ///
@@ -4141,12 +4045,6 @@ abstract class AppLocalizations {
   /// **'Automático'**
   String get themeAuto;
 
-  /// No description provided for @themeModified.
-  ///
-  /// In pt, this message translates to:
-  /// **'modificado'**
-  String get themeModified;
-
   /// No description provided for @saveAsTheme.
   ///
   /// In pt, this message translates to:
@@ -4338,12 +4236,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Ver no Last.fm'**
   String get openOnLastFm;
-
-  /// No description provided for @automixStatus.
-  ///
-  /// In pt, this message translates to:
-  /// **'Estado do AutoMix'**
-  String get automixStatus;
 
   /// No description provided for @automixTapStatus.
   ///

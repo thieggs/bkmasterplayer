@@ -48,7 +48,6 @@ void main() {
   });
 
   test('quanto dá para voltar girando: a música inteira é o padrão', () {
-    expect(UiPrefs.vinylMemoryChoices.first, 0);
     expect(UiPrefs.fromJson({'vinylMemory': 60}).vinylMemory, 60);
     expect(UiPrefs.fromJson({'vinylMemory': 9999}).vinylMemory, 600);
     expect(UiPrefs.fromJson({'vinylMemory': 'tudo'}).vinylMemory, 0);

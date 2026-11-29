@@ -66,6 +66,9 @@ class PlaylistsPage extends ConsumerWidget {
   }
 }
 
+// Remover por posição: dois toques seguidos usariam um índice já velho; ignora toques até a lista recarregar.
+bool _removendo = false;
+
 class PlaylistPage extends ConsumerWidget {
   const PlaylistPage({super.key, required this.id});
   final String id;
@@ -169,8 +172,15 @@ class PlaylistPage extends ConsumerWidget {
                     tooltip: l10n.removeFromPlaylist,
                     icon: const Icon(Icons.remove_circle_outline, size: 20),
                     onPressed: () async {
-                      await ref.read(musicProvider).removeFromPlaylist(p.id, [i]);
-                      ref.invalidate(playlistProvider(id));
+                      if (_removendo) return;
+                      _removendo = true;
+                      try {
+                        await ref.read(musicProvider).removeFromPlaylist(p.id, [i]);
+                        ref.invalidate(playlistProvider(id));
+                        await ref.read(playlistProvider(id).future);
+                      } finally {
+                        _removendo = false;
+                      }
                     },
                   ),
                 ),

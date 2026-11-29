@@ -122,6 +122,29 @@ void main() {
     expect(hist.skip(3).map((s) => s.id), ['p1', 'p2', 'p3'], reason: 'a próxima leva já sai pela análise');
   });
 
+  test('a rede caiu por um instante: a semente não vira desconhecida', () async {
+    final seed = _s('semente', 'S');
+    final fake = _Fake({
+      'semente': [_s('p1', 'P1'), _s('p2', 'P2')],
+      'g1': [_s('x1', 'X1'), _s('x2', 'X2')],
+    });
+    var caiu = false;
+    Future<List<(Song, double)>> instavel(Song s, int n) async {
+      if (!caiu) {
+        caiu = true;
+        throw Exception('sem rede');
+      }
+      return fake.call(s, n);
+    }
+
+    final radio = RadioSession(seed);
+    final hist = [seed];
+    hist.addAll(await radio.next(want: 2, history: hist, fetch: instavel, fallback: () async => [_s('g1', 'G1')]));
+    expect(hist.map((s) => s.id), ['semente', 'g1']);
+    hist.addAll(await radio.next(want: 2, history: hist, fetch: instavel));
+    expect(hist.skip(2).map((s) => s.id), ['p1', 'p2'], reason: 'a semente de verdade, não a música do último recurso');
+  });
+
   test('nada responde: usa o último recurso', () async {
     final r = await RadioSession(_s('semente', 'S')).next(
       want: 2,

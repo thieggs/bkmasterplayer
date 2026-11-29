@@ -10,6 +10,7 @@ import '../../domain/models.dart';
 import '../../domain/music_provider.dart';
 import '../../src/rust/api/library.dart' as lib;
 import '../lastfm.dart';
+import '../../core/json_file.dart';
 import '../online_meta.dart';
 
 String _id(String prefix, String key) => '$prefix${sha1.convert(utf8.encode(key)).toString().substring(0, 16)}';
@@ -324,22 +325,20 @@ class LocalProvider implements MusicProvider {
 
   Future<void> _loadStats() async {
     _stats.clear();
-    try {
-      if (await _statsFile.exists()) {
-        final j = jsonDecode(await _statsFile.readAsString()) as Map;
-        j.forEach((k, v) => _stats['$k'] = _Stats.fromJson(Map<String, dynamic>.from(v as Map)));
-      }
-    } catch (_) {}
+    final j = lerJsonOuIsola(_statsFile);
+    if (j is! Map) return;
+    j.forEach((k, v) {
+      try {
+        _stats['$k'] = _Stats.fromJson(Map<String, dynamic>.from(v as Map));
+      } catch (_) {} // item ruim: pula só ele
+    });
   }
 
   Timer? _saveStatsTimer;
   void _saveStatsSoon() {
     _saveStatsTimer?.cancel();
-    _saveStatsTimer = Timer(const Duration(seconds: 2), () async {
-      final data = {for (final e in _stats.entries) if (!e.value.isEmpty) e.key: e.value.toJson()};
-      final tmp = File('${_statsFile.path}.tmp');
-      await tmp.writeAsString(jsonEncode(data));
-      await tmp.rename(_statsFile.path);
+    _saveStatsTimer = Timer(const Duration(seconds: 2), () {
+      unawaited(gravarJson(_statsFile, {for (final e in _stats.entries) if (!e.value.isEmpty) e.key: e.value.toJson()}));
     });
   }
 
@@ -347,30 +346,25 @@ class LocalProvider implements MusicProvider {
 
   Future<void> _loadPlaylists() async {
     _playlists.clear();
-    try {
-      if (await _playlistsFile.exists()) {
-        for (final e in jsonDecode(await _playlistsFile.readAsString()) as List) {
-          final m = Map<String, dynamic>.from(e as Map);
-          _playlists[m['id'] as String] = _LocalPlaylist(
-            m['id'] as String,
-            m['name'] as String,
-            List<String>.from(m['songs'] as List),
-            DateTime.fromMillisecondsSinceEpoch(m['changed'] as int? ?? 0),
-          );
-        }
-      }
-    } catch (_) {}
+    final j = lerJsonOuIsola(_playlistsFile);
+    if (j is! List) return;
+    for (final e in j) {
+      try {
+        final m = Map<String, dynamic>.from(e as Map);
+        _playlists[m['id'] as String] = _LocalPlaylist(
+          m['id'] as String,
+          m['name'] as String,
+          List<String>.from(m['songs'] as List),
+          DateTime.fromMillisecondsSinceEpoch(m['changed'] as int? ?? 0),
+        );
+      } catch (_) {} // item ruim: pula só ele
+    }
   }
 
-  Future<void> _savePlaylists() async {
-    final data = [
-      for (final pl in _playlists.values)
-        {'id': pl.id, 'name': pl.name, 'songs': pl.songIds, 'changed': pl.changed.millisecondsSinceEpoch},
-    ];
-    final tmp = File('${_playlistsFile.path}.tmp');
-    await tmp.writeAsString(jsonEncode(data));
-    await tmp.rename(_playlistsFile.path);
-  }
+  Future<void> _savePlaylists() => gravarJson(_playlistsFile, [
+        for (final pl in _playlists.values)
+          {'id': pl.id, 'name': pl.name, 'songs': pl.songIds, 'changed': pl.changed.millisecondsSinceEpoch},
+      ]);
 
   Playlist _playlistModel(_LocalPlaylist pl, {bool songs = false}) {
     final list = pl.songIds.map((id) => _byId[id]).whereType<Song>().toList();

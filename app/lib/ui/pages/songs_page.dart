@@ -40,8 +40,16 @@ class _SongsPageState extends ConsumerState<SongsPage> {
     super.dispose();
   }
 
-  Future<void> _loadMore() async {
-    if (_loading || _done) return;
+  Future<void>? _inflight;
+
+  // Quem chamar durante uma busca espera por ela (em vez de voltar na hora e girar o laço do _loadAll).
+  Future<void> _loadMore() {
+    if (_done) return Future.value();
+    return _inflight ??= _fetch().whenComplete(() => _inflight = null);
+  }
+
+  Future<void> _fetch() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -70,7 +78,7 @@ class _SongsPageState extends ConsumerState<SongsPage> {
 
   /// Carrega o resto da biblioteca (para tocar/embaralhar tudo).
   Future<List<Song>> _loadAll() async {
-    while (!_done && _error == null) {
+    while (mounted && !_done && _error == null) {
       await _loadMore();
     }
     return _songs;

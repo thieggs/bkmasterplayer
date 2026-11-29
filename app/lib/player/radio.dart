@@ -94,7 +94,8 @@ class RadioSession {
   /// Âncoras que responderam, e até onde já se pediu a cada uma.
   final _depth = <String, int>{};
 
-  /// Âncoras que não deram nada (o servidor não conhece a música).
+  /// Âncoras que não deram nada (o servidor respondeu e não conhece a música;
+  /// falta de rede não conta).
   final _dead = <String>{};
 
   /// Vizinhança da semente: (nota, música), das que já entraram.
@@ -154,6 +155,8 @@ class RadioSession {
       if (anchor == null) break;
       final depth = min((_depth[anchor.id] ?? 0) + pageStep, maxDepth);
       final page = await _safe(fetch, anchor, depth);
+      // Sem rede: fica para a próxima leva, sem dar ninguém por desconhecido.
+      if (page == null) break;
       _depth[anchor.id] = depth;
       if (page.isEmpty) {
         _dead.add(anchor.id);
@@ -196,7 +199,9 @@ class RadioSession {
       // papel da semente, e a próxima leva já sai pela análise.
       if (_stand == null && _dead.contains(seed.id)) {
         for (final s in ponte.take(5)) {
-          if ((await _safe(fetch, s, 1)).isNotEmpty) {
+          final probe = await _safe(fetch, s, 1);
+          if (probe == null) break;
+          if (probe.isNotEmpty) {
             _stand = s;
             break;
           }
@@ -219,6 +224,7 @@ class RadioSession {
       for (final s in history.reversed.take(8)) {
         if (s.id == seed.id || _dead.contains(s.id) || _depth.containsKey(s.id)) continue;
         final probe = await _safe(fetch, s, 1);
+        if (probe == null) return null;
         if (probe.isEmpty) {
           _dead.add(s.id);
           continue;
@@ -256,11 +262,12 @@ class RadioSession {
     return (seed.duration ?? Duration.zero) <= longTrack;
   }
 
-  static Future<List<(Song, double)>> _safe(SimilarFetch fetch, Song s, int count) async {
+  /// Null = não deu para perguntar (sem rede), o que é diferente de vazio.
+  static Future<List<(Song, double)>?> _safe(SimilarFetch fetch, Song s, int count) async {
     try {
       return await fetch(s, count);
     } catch (_) {
-      return const [];
+      return null;
     }
   }
 

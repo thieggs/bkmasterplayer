@@ -335,7 +335,12 @@ class SavedSmartNotifier extends Notifier<List<SavedSmart>> {
   }
 
   void _set(List<SavedSmart> list) {
-    state = _sorted(list).take(max).toList();
+    final sorted = _sorted(list);
+    // Os que passam do teto saem daqui: a playlist deles no servidor também.
+    for (final s in sorted.skip(max)) {
+      if (s.remote != null) _deleted.add(s.remote!);
+    }
+    state = sorted.take(max).toList();
     final k = _key;
     if (k == null) return;
     final prefs = ref.read(prefsProvider);
@@ -431,7 +436,15 @@ class SavedSmartNotifier extends Notifier<List<SavedSmart>> {
       }
     }
     final pl = await p.createPlaylist(s.remoteName, songIds: s.remoteSongs);
-    await p.updatePlaylist(pl.id, comment: s.remoteComment);
+    try {
+      await p.updatePlaylist(pl.id, comment: s.remoteComment);
+    } catch (_) {
+      // Sem a marca, a próxima volta criaria outra: some com esta (se der).
+      try {
+        await p.deletePlaylist(pl.id);
+      } catch (_) {}
+      rethrow;
+    }
     return pl.id;
   }
 
@@ -444,7 +457,8 @@ class SavedSmartNotifier extends Notifier<List<SavedSmart>> {
       // A mais nova primeiro: se o mesmo salvo estiver em duas, fica ela.
       final remotas = [
         for (final pl in await p.playlists())
-          if (SavedSmart.isRemote(pl) && (pl.owner == null || user == null || pl.owner == user)) pl,
+          // Sem diferença de maiúsculas: o login aceita "Thieggs" e o servidor guarda "thieggs".
+          if (SavedSmart.isRemote(pl) && (pl.owner == null || user == null || pl.owner!.toLowerCase() == user.toLowerCase())) pl,
       ]..sort((a, b) => _ms(b.changed).compareTo(_ms(a.changed)));
       final porRemota = {for (final s in state) if (s.remote != null) s.remote!: s};
       final out = <SavedSmart>[];
@@ -454,7 +468,9 @@ class SavedSmartNotifier extends Notifier<List<SavedSmart>> {
         // Não mudou desde que leu: não precisa buscar as músicas de novo.
         var s = local != null && local.remoteChanged != null && _ms(local.remoteChanged) == _ms(pl.changed)
             ? local
-            : SavedSmart.fromPlaylist(await p.playlist(pl.id));
+            : SavedSmart.fromPlaylist(await p.playlist(pl.id)) ?? local;
+        // Playlist que não se lê mais (ficou sem músicas, comentário mexido) e
+        // não é de nenhum salvo daqui: ignora. Se é, o salvo local continua.
         if (s == null) continue;
         // O mesmo salvo em duas playlists (subiu duas vezes): fica uma só.
         if (!ids.add(s.id)) {

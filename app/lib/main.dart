@@ -66,7 +66,6 @@ Future<void> main() async {
     });
   }
 
-  await RustLib.init();
   final prefs = await SharedPreferences.getInstance();
   final settings = AppSettings.load(prefs);
   final cacheDir = await getApplicationCacheDirectory();
@@ -76,11 +75,18 @@ Future<void> main() async {
   await Directory('${cacheDir.path}/ui_covers').create(recursive: true);
   // Músicas recebidas numa Festa que já acabou (o app foi fechado): apaga.
   unawaited(clearJamFiles(cacheDir.path));
-  Directory? modelDir;
-  try {
-    modelDir = await prepareModels();
-  } catch (e) {
-    debugPrint('modelos de análise indisponíveis: $e');
+  final modelDir = Directory('${supportDir.path}/models');
+  final modelsReady = File('${modelDir.path}/mel_spectrogram.onnx').existsSync() &&
+      File('${modelDir.path}/beat_this_small.onnx').existsSync();
+  if (modelsReady) {
+    // Já copiados: a cópia só confere, então não segura a abertura.
+    unawaited(prepareModels().catchError((e) => debugPrint('modelos de análise indisponíveis: $e')));
+  } else {
+    try {
+      await prepareModels();
+    } catch (e) {
+      debugPrint('modelos de análise indisponíveis: $e');
+    }
   }
 
   // No Android o cache de áudio (com os downloads offline) fica na pasta de
@@ -88,6 +94,7 @@ Future<void> main() async {
   final audioCacheDir = Platform.isAndroid ? '${supportDir.path}/audio_cache' : cacheDir.path;
 
   try {
+    await RustLib.init();
     await engine.playerInit(
       config: engine.PlayerConfig(
         cacheDir: audioCacheDir,
@@ -96,7 +103,7 @@ Future<void> main() async {
         appId: appId,
         appName: appName,
         mediaControls: isDesktop,
-        modelDir: modelDir?.path,
+        modelDir: modelDir.path,
         analysisModel: 'small',
       ),
     );

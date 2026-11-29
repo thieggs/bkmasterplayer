@@ -6,6 +6,7 @@ import '../domain/music_provider.dart';
 import 'lastfm.dart';
 import 'local/local_provider.dart';
 import 'recommend.dart';
+import 'subsonic/subsonic_client.dart';
 
 /// **O método escolhido é quem decide de onde vêm as músicas.**
 ///
@@ -50,7 +51,8 @@ bool styleWorksNow(RecommendStyle style, {required bool vectorsReady}) =>
 /// isso para perceber que a semente é desconhecida (música recém-adicionada,
 /// que o AudioMuse ainda não analisou) e pedir a outra — antes ela aceitava as
 /// três ou quatro músicas genéricas e seguia com elas. Sem fonte boa no
-/// servidor, as outras continuam valendo.
+/// servidor, as outras continuam valendo. Sem rede, o erro sobe em vez de
+/// virar lista vazia: vazio é o servidor dizendo que não conhece a música.
 Future<List<(Song, double)>> findSimilarScored(
   MusicProvider p,
   Song seed, {
@@ -79,6 +81,7 @@ Future<List<(Song, double)>> findSimilarScored(
       }
     } catch (e) {
       debugPrint('parecidas no aparelho: $e');
+      if (strict && _semRede(e)) rethrow;
     }
   }
 
@@ -91,6 +94,7 @@ Future<List<(Song, double)>> findSimilarScored(
       if (r.isNotEmpty) return [for (final m in r) (m.song, m.similarity)];
     } catch (e) {
       debugPrint('análise sônica do servidor: $e');
+      if (strict && _semRede(e)) rethrow;
     }
   }
   if (strict && (usaVetores || sonic)) return const [];
@@ -107,6 +111,7 @@ Future<List<(Song, double)>> findSimilarScored(
     if (r.isNotEmpty) return _ranked(r);
   } catch (e) {
     debugPrint('similar do servidor: $e');
+    if (strict && _semRede(e)) rethrow;
   }
   // Último recurso: o servidor não respondeu (offline, ou biblioteca local sem
   // Last.fm). Com os vetores no aparelho dá para imitar a conta que o
@@ -138,7 +143,9 @@ Future<Song?> _standIn(MusicProvider p, Song seed, LocalSimilar local, LastFm? l
     final List<Song> candidatas;
     try {
       candidatas = await fonte();
-    } catch (_) {
+    } catch (e) {
+      // Sem rede sobe (quem chama decide): engolido, a rádio marcaria a semente como desconhecida.
+      if (_semRede(e)) rethrow;
       continue;
     }
     for (final c in candidatas) {
@@ -156,6 +163,9 @@ Future<List<Song>> findSimilar(MusicProvider p, Song seed,
           count: count, lastFm: lastFm, local: local, style: style, strict: strict))
         s
     ];
+
+/// O servidor nem respondeu (ver `songsByIds`): não quer dizer que não conhece.
+bool _semRede(Object e) => e is SubsonicException && e.code == null;
 
 /// Lista já ordenada da melhor para a pior: a nota sai da posição.
 List<(Song, double)> _ranked(List<Song> songs) =>
