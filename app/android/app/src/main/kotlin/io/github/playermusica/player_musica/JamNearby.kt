@@ -63,6 +63,7 @@ class JamNearby(private val context: Context, messenger: BinaryMessenger) :
         const val CHANNEL_REQUESTS = "jam_requests"
         const val PREFS = "bkplayer_jam"
         private const val TAG = "JamNearby"
+        private const val MAX_FILE = 210L * 1024 * 1024
 
         /** Canal ativo (o receiver das notificações repassa a decisão por ele). */
         @Volatile
@@ -109,6 +110,11 @@ class JamNearby(private val context: Context, messenger: BinaryMessenger) :
             when (update.status) {
                 PayloadTransferUpdate.Status.IN_PROGRESS -> {
                     val total = update.totalBytes
+                    // Mesmo teto do Bluetooth; o CANCELED que volta cai no else e avisa o Dart.
+                    if (total > MAX_FILE && incomingFiles.containsKey(id)) {
+                        client.cancelPayload(id)
+                        return
+                    }
                     if (total > 0) {
                         val pct = (update.bytesTransferred * 100 / total).toInt()
                         if (pct != lastProgress[id]) {
@@ -231,13 +237,6 @@ class JamNearby(private val context: Context, messenger: BinaryMessenger) :
                     val payload = Payload.fromFile(pfd)
                     client.sendPayload(call.argument<String>("id")!!, payload)
                         .addOnSuccessListener { result.success(payload.id) }.addOnFailureListener { fail(it) }
-                }
-                "stopAll" -> {
-                    client.stopAdvertising()
-                    client.stopDiscovery()
-                    client.stopAllEndpoints()
-                    stopBeacon()
-                    ok()
                 }
                 "startBeacon" -> { startBeacon(); ok() }
                 "stopBeacon" -> { stopBeacon(); ok() }

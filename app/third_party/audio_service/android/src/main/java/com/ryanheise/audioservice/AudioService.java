@@ -355,13 +355,16 @@ public class AudioService extends MediaBrowserServiceCompat {
         // não faz tocar (anterior, parar, pausar de novo); sem isso o app é
         // derrubado (ANR / ForegroundServiceDidNotStartInTimeException). Entra e
         // sai do primeiro plano na hora; se o botão fizer tocar, setState entra
-        // de novo.
+        // de novo. Com "manter vivo quando pausado" e a notificação já de pé,
+        // o serviço estava em primeiro plano e fica: sair deixaria o Android matá-lo.
         if (intent != null && Intent.ACTION_MEDIA_BUTTON.equals(intent.getAction()) && !playing) {
             boolean hadNotification = notificationCreated;
             try {
                 internalStartForeground();
-                ServiceCompat.stopForeground(this, hadNotification ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
-                notificationCreated = hadNotification;
+                if (config.androidStopForegroundOnPause || !hadNotification) {
+                    ServiceCompat.stopForeground(this, hadNotification ? STOP_FOREGROUND_DETACH : STOP_FOREGROUND_REMOVE);
+                    notificationCreated = hadNotification;
+                }
             } catch (Exception e) {
                 Log.w("AudioService", "startForeground para o botão de mídia falhou", e);
             }
@@ -733,6 +736,9 @@ public class AudioService extends MediaBrowserServiceCompat {
     private void exitPlayingState() {
         if (config.androidStopForegroundOnPause) {
             exitForegroundState();
+        } else {
+            // BKplayer: fica em primeiro plano, mas pausado não precisa segurar a CPU acordada.
+            releaseWakeLock();
         }
     }
 

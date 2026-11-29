@@ -338,7 +338,12 @@ class JamBluetooth(private val context: Context, messenger: BinaryMessenger) :
                 } else {
                     dev.createInsecureRfcommSocketToServiceRecord(SERVICE_UUID)
                 }
-                s.connect()
+                try {
+                    s.connect()
+                } catch (e: Exception) {
+                    runCatching { s.close() } // senão cada tentativa falha deixa um soquete aberto
+                    throw e
+                }
                 val c = Conn(UUID.randomUUID().toString(), s)
                 conns[c.id] = c
                 c.start()
@@ -524,12 +529,28 @@ class JamBluetooth(private val context: Context, messenger: BinaryMessenger) :
                     val type = inp.readUnsignedByte()
                     val len = inp.readInt()
                     if (len < 0 || len > MAX_FRAME) throw IllegalStateException("quadro de $len bytes")
-                    val data = ByteArray(len)
-                    inp.readFully(data)
+                    // Quadro grande cresce com o que chega de fato: um cabeçalho de
+                    // "16 MB" sem corpo, de quem nem foi aceito, não reserva nada.
+                    val data = if (len <= CHUNK) ByteArray(len).also { inp.readFully(it) } else {
+                        val acc = java.io.ByteArrayOutputStream(CHUNK)
+                        val buf = ByteArray(CHUNK)
+                        var left = len
+                        while (left > 0) {
+                            val n = inp.read(buf, 0, minOf(left, CHUNK))
+                            if (n < 0) throw java.io.EOFException()
+                            acc.write(buf, 0, n)
+                            left -= n
+                        }
+                        acc.toByteArray()
+                    }
                     lastRx = System.currentTimeMillis()
                     when (type) {
                         T_MSG -> emit(mapOf("e" to "msg", "id" to id, "data" to data))
-                        T_ACK -> if (len == 8) acked = java.nio.ByteBuffer.wrap(data).long
+                        // Acorda quem manda: parado com a janela cheia, ele dormiria até 250 ms.
+                        T_ACK -> if (len == 8) {
+                            acked = java.nio.ByteBuffer.wrap(data).long
+                            frames.add(T_WAKE to ByteArray(0))
+                        }
                         T_FILE_START -> {
                             dropIncoming()
                             val dir = File(context.cacheDir, "jam").apply { mkdirs() }

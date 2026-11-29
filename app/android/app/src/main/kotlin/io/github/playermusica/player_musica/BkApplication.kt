@@ -12,6 +12,9 @@ class BkApplication : FlutterApplication() {
         // reaproveita a mesma biblioteca já carregada.
         System.loadLibrary("player_engine")
         initNative(applicationContext)
+        // Processo novo não está hospedando: se o anterior morreu no meio da
+        // Festa, o "hosting" ficou ligado e calava os avisos de Festa por perto.
+        getSharedPreferences(JamNearby.PREFS, MODE_PRIVATE).edit().putBoolean("hosting", false).apply()
     }
 
     private external fun initNative(context: Context)

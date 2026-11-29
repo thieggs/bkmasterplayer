@@ -84,8 +84,18 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
         }
-        JamNearby(applicationContext, messenger)
-        JamBluetooth(applicationContext, messenger)
+        // Uma vez por motor: o "voltar" fecha a tela, mas o motor segue vivo com a
+        // música. Objetos novos tomariam os canais sem conhecer as conexões abertas
+        // da Festa, e o que o dono manda aos convidados se perderia.
+        if (jamEngine?.get() !== flutterEngine) {
+            JamNearby(applicationContext, messenger)
+            JamBluetooth(applicationContext, messenger)
+            jamEngine = java.lang.ref.WeakReference(flutterEngine)
+        }
+    }
+
+    companion object {
+        private var jamEngine: java.lang.ref.WeakReference<FlutterEngine>? = null
     }
 
     // Só enquanto a tela do app está na frente: com o app em segundo plano
