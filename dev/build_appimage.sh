@@ -47,8 +47,16 @@ chmod +x "$DIR/AppRun"
 FERRAMENTA="$ROOT/dist/appimagetool"
 if [ ! -x "$FERRAMENTA" ]; then
   echo "baixando o appimagetool..." >&2
-  curl -fsSL -o "$FERRAMENTA" \
-    https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+  # Versão fixa + SHA-256 (o "continuous" muda sem aviso).
+  SOMA=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+  tmp=$(mktemp)
+  curl -fsSL -o "$tmp" \
+    https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+  if [ "$(sha256sum "$tmp" | cut -c1-64)" != "$SOMA" ]; then
+    echo "SHA-256 do appimagetool não confere: download recusado" >&2
+    rm -f "$tmp"; exit 1
+  fi
+  mv "$tmp" "$FERRAMENTA"
   chmod +x "$FERRAMENTA"
 fi
 

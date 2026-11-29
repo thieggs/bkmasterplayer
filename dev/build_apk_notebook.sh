@@ -19,6 +19,10 @@ $SSH "$NOT" true 2>/dev/null || { echo "notebook não responde (desligado ou no 
 # chave. Nada de build/, .dart_tool/ nem local.properties: esses têm caminhos
 # do PC, e lá o Flutter gera os dele.
 cd "$ROOT"
+# Apagado ou renomeado aqui ficaria lá (Kotlin duplicado no Gradle, teste velho
+# no flutter test): as pastas de código vão do zero. O rsync -a mantém as datas,
+# então o cargo não recompila o que não mudou.
+$SSH "$NOT" "rm -rf $DEST/app/lib $DEST/app/test $DEST/app/rust/src $DEST/app/android/app/src/main/kotlin"
 { git ls-files -co --exclude-standard; echo app/android/key.properties; } |
   rsync -a --ignore-missing-args --files-from=- -e "$SSH" "$ROOT/" "$NOT:$DEST/"
 

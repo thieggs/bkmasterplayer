@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Gera o pacote .deb do BKmasterplayer a partir do build release (instala em /opt/bkmasterplayer).
-# Uso: ./dev/build_deb.sh            (depois de `cd app && flutter build linux --release`)
+# Uso: ./dev/build_deb.sh            (compila o release antes; no CI é incremental)
 # Saída: dist/bkmasterplayer_<versão>_amd64.deb
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUNDLE="$ROOT/app/build/linux/x64/release/bundle"
-[ -x "$BUNDLE/player_musica" ] || { echo "Compile antes: cd app && flutter build linux --release"; exit 1; }
+# Sem recompilar, um .deb novo podia levar código velho.
+(cd "$ROOT/app" && flutter build linux --release)
+[ -x "$BUNDLE/player_musica" ] || { echo "build linux falhou: sem $BUNDLE/player_musica"; exit 1; }
 APP_ID="io.github.playermusica.player_musica"
 BASE=$(grep -m1 '^version:' "$ROOT/app/pubspec.yaml" | sed 's/version: *//; s/+.*//')
 VERSION="${BASE}+$(date +%Y%m%d%H%M)"

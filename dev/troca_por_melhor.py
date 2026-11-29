@@ -62,7 +62,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from limpa_repetidas import examina, qualidade  # noqa: E402  (mesma régua de qualidade)
 
 BIBLIOTECA = Path(os.environ.get("BK_MUSICA", "/media/thieggs/RAID0/Music"))
-LIXO = Path.home() / "musicas-trocadas"
+LIXO = Path(os.environ.get("BK_LIXO", Path.home() / "musicas-trocadas"))
 NAVIDROME_DB = Path(os.environ.get("BK_NAVIDROME_DB", "/media/thieggs/RAID0/navidrome/data/navidrome.db"))
 NAVIDROME_CONTAINER = os.environ.get("BK_NAVIDROME_CONTAINER", "navidrome")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "bk-impressoes.json"
@@ -187,7 +187,7 @@ def etiquetas(caminho: Path) -> dict[str, str]:
 
 
 def limpo(nome: str) -> str:
-    return PROIBIDO.sub("_", nome).strip(" .")[:120] or "_"
+    return unicodedata.normalize("NFC", PROIBIDO.sub("_", nome).strip(" .")[:120] or "_")
 
 
 def lugar_na_biblioteca(caminho: Path, biblioteca: Path) -> Path:
@@ -215,6 +215,20 @@ def copia(origem: Path, destino: Path) -> None:
                         "-map_metadata", "0", str(destino)], check=True)
     else:
         shutil.copy2(str(origem), str(destino))
+
+
+def guarda_no_lixo(origem: Path, biblioteca: Path) -> Path:
+    """Move a antiga para o lixo com a estrutura de pastas (o --desfazer acha
+    pelo registro). Nome já ocupado — o mesmo arquivo trocado de novo — ganha
+    " (2)": o move sobrescreveria o original guardada da troca anterior."""
+    guardada = LIXO / origem.relative_to(biblioteca)
+    n = 2
+    while guardada.exists():
+        guardada = guardada.with_name(f"{origem.stem} ({n}){origem.suffix}")
+        n += 1
+    guardada.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(origem), str(guardada))
+    return guardada
 
 
 def playlists_da(pasta: Path) -> dict[str, list[Path]]:
@@ -296,7 +310,9 @@ def desfazer() -> None:
         return
     trocas = json.loads(registro.read_text())
     voltou = tirou = 0
-    for t in trocas:
+    # Da última para a primeira: o mesmo arquivo trocado duas vezes volta à
+    # versão de antes da primeira troca, não à do meio.
+    for t in reversed(trocas):
         if "adicionada" in t or "playlist" in t:
             arq = Path(t.get("adicionada") or t["playlist"])
             if arq.exists():
@@ -565,17 +581,18 @@ def main() -> None:
     registro = json.loads(arq_registro.read_text()) if arq_registro.exists() else []
 
     def grava() -> None:
-        arq_registro.write_text(json.dumps(registro, indent=1, ensure_ascii=False))
+        # Temporário + replace: cair no meio da escrita não corta o registro.
+        tmp = arq_registro.with_suffix(".tmp")
+        tmp.write_text(json.dumps(registro, indent=1, ensure_ascii=False))
+        tmp.replace(arq_registro)
 
     for velha, nova, _ in trocas:
         origem = velha["caminho"]
-        # Guarda a antiga com a estrutura de pastas, para o --desfazer achar.
-        guardada = LIXO / origem.relative_to(a.biblioteca)
-        guardada.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(origem), str(guardada))
+        guardada = guarda_no_lixo(origem, a.biblioteca)
         destino = destino_da_troca[origem]
         copia(nova["caminho"], destino)
         registro.append({"guardada": str(guardada), "lugar": str(origem), "novo": str(destino)})
+        grava()  # a cada troca: se cair no meio, o --desfazer ainda acha o caminho de volta
     grava()
     for origem, destino in adicoes:
         copia(origem, destino)

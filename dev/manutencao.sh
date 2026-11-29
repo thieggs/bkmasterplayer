@@ -24,6 +24,8 @@ NOVAS="${BK_NOVAS:-$HOME/Music}"
 azul=$'\e[1;36m'; verde=$'\e[1;32m'; amarelo=$'\e[1;33m'; vermelho=$'\e[1;31m'; off=$'\e[0m'
 titulo() { echo; echo "${azul}── $* ──${off}"; }
 pausar() { echo; read -rp "Pressione ENTER para fechar... " _ || true; }
+# Passo que muda a biblioteca falhou: parar, para o próximo não mexer numa biblioteca pela metade.
+falhou() { echo "${vermelho}Falhou: $*. Os passos seguintes não rodaram.${off}"; pausar; exit 1; }
 
 quantas() {
   find "$MUSICA" -type f \( -iname '*.mp3' -o -iname '*.flac' -o -iname '*.m4a' -o -iname '*.ogg' \
@@ -75,15 +77,15 @@ esac
 
 if [ "$troca" = 1 ]; then
   titulo "Trocando pela versão melhor e criando as playlists"
-  ./dev/troca_por_melhor.py "$NOVAS" --adicionar --playlists --aplicar | tail -4
+  ./dev/troca_por_melhor.py "$NOVAS" --adicionar --playlists --aplicar | tail -4 || falhou "troca pela versão melhor"
 fi
 
 titulo "Tirando as repetidas"
-./dev/limpa_repetidas.py --aplicar --descarte "$DESCARTE" > /dev/null
+./dev/limpa_repetidas.py --aplicar --descarte "$DESCARTE" > /dev/null || falhou "tirar as repetidas"
 find "$MUSICA" -type d -empty -delete 2>/dev/null
 
 titulo "Separando os artistas"
-./dev/separa_artistas.py --aplicar --tudo > /dev/null
+./dev/separa_artistas.py --aplicar > /dev/null || falhou "separar os artistas"
 
 titulo "Mandando o Navidrome reler"
 if docker exec navidrome /app/navidrome scan --full --datafolder /data >/dev/null 2>&1; then
@@ -96,11 +98,11 @@ if [ "$troca" = 1 ]; then
   # MP3 que virou FLAC é outro arquivo para o Navidrome: estrela, plays e
   # lugar nas playlists passam para o novo. Só depois da releitura.
   titulo "Levando estrelas e plays para as músicas trocadas"
-  ./dev/troca_por_melhor.py --migrar-navidrome
+  ./dev/troca_por_melhor.py --migrar-navidrome || falhou "levar estrelas e plays"
 fi
 
 titulo "Limpando o banco do AudioMuse"
-./dev/limpa_audiomuse.py --aplicar
+./dev/limpa_audiomuse.py --aplicar || falhou "limpar o banco do AudioMuse"
 
 titulo "Re-casando o AudioMuse com o Navidrome"
 ./dev/audiomuse_manutencao.sh alinhar || echo "${amarelo}Não deu para re-casar agora; o timer tenta de novo daqui a uma hora.${off}"

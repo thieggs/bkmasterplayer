@@ -18,8 +18,30 @@ on:
 env:
   FLUTTER_VERSION: '3.41.6'
 
+# Só o job "publicar" escreve (cria o release); os outros só leem.
+permissions:
+  contents: read
+
 jobs:
+  # Antes dos builds (até 90 min, macOS a 10x): o release sai pela atualização
+  # automática para todo mundo, então teste quebrado ou nota esquecida param aqui.
+  conferir:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Seção da versão no NOVIDADES.md
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          grep -qx "## ${GITHUB_REF_NAME}" docs/NOVIDADES.md || {
+            echo "::error::docs/NOVIDADES.md não tem seção para ${GITHUB_REF_NAME}"; exit 1; }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '3.41.6', channel: stable, cache: true }
+      - working-directory: app
+        run: flutter pub get && flutter analyze --no-pub && flutter test
+
   linux:
+    needs: conferir
     # Fixo, nunca "latest": o binário pede a glibc de onde foi compilado. Em
     # 11/2026 o "latest" virou um Ubuntu com glibc 2.43 e o app parou de abrir
     # no Debian 13 (glibc 2.41) — o motor pedia acosf/asinf da 2.43. O 24.04
@@ -42,7 +64,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld cmake ninja-build pkg-config \
             libgtk-3-dev libasound2-dev libsecret-1-dev libayatana-appindicator3-dev
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: '3.41.6', channel: stable, cache: true }
       - run: rustup update stable
       - working-directory: app
@@ -76,6 +98,7 @@ jobs:
             dist/*.AppImage
 
   android:
+    needs: conferir
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -91,7 +114,7 @@ jobs:
           rm app/pubspec.yaml.bak
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: '3.41.6', channel: stable, cache: true }
       - name: Rust para Android
         run: |
@@ -101,23 +124,35 @@ jobs:
         run: ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358"
       # Sem os segredos o APK sai assinado com a chave de depuração: instala,
       # mas não atualiza por cima de um instalado com a chave de verdade.
-      - name: Chave de assinatura (se houver)
+      # Em tag, sem o segredo o job falha: um APK de release com a chave de
+      # depuração não atualiza por cima do instalado e ninguém recebe a versão.
+      - name: Chave de assinatura
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        if: env.KEYSTORE != ''
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE" | base64 -d > app/android/release.jks
-          cat > app/android/key.properties <<PROPS
-          storeFile=${{ github.workspace }}/app/android/release.jks
-          storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
-          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
-          PROPS
+          if [ -z "$KEYSTORE" ]; then
+            if [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 vazio: o APK da tag sairia com a chave de depuração"
+              exit 1
+            fi
+            echo "sem chave: APK de depuração (só fora de tag)"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE" | base64 -d > app/android/release.jks
+          printf '%s\n' \
+            "storeFile=$GITHUB_WORKSPACE/app/android/release.jks" \
+            "storePassword=$STORE_PASSWORD" \
+            "keyAlias=$KEY_ALIAS" \
+            "keyPassword=$KEY_PASSWORD" > app/android/key.properties
       - run: ./dev/build_apk.sh
       - uses: actions/upload-artifact@v4
         with: { name: android, path: dist/*.apk }
 
   windows:
+    needs: conferir
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -131,7 +166,7 @@ jobs:
           # -i.bak: o sed do macOS (job do iPhone) não aceita -i sem sufixo.
           sed -i.bak "s/^version: .*/version: ${GITHUB_REF_NAME#v}+${GITHUB_RUN_NUMBER}/" app/pubspec.yaml
           rm app/pubspec.yaml.bak
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: '3.41.6', channel: stable, cache: true }
       - run: rustup update stable
       # O signalsmith-stretch usa bindgen, que precisa da libclang.dll.
@@ -154,6 +189,7 @@ jobs:
         with: { name: windows, path: dist/*.exe }
 
   ios:
+    needs: conferir
     # Fixo, nunca "latest" (ver o job linux): o .ipa que funciona sai do
     # macOS 26 com o Xcode 26.6 (SDK do iOS 26.5). Trocar de Xcode é decisão,
     # não surpresa — e o Xcode 27 ainda não está nessa imagem (11/2026).
@@ -172,7 +208,7 @@ jobs:
           # -i.bak: o sed do macOS (job do iPhone) não aceita -i sem sufixo.
           sed -i.bak "s/^version: .*/version: ${GITHUB_REF_NAME#v}+${GITHUB_RUN_NUMBER}/" app/pubspec.yaml
           rm app/pubspec.yaml.bak
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: '3.41.6', channel: stable, cache: true }
       - name: Rust para iPhone
         run: |
@@ -227,7 +263,7 @@ jobs:
         run: |
           mkdir -p baixados/sidestore
           python3 dev/fonte_sidestore.py baixados/ios/*.ipa "$GITHUB_REF_NAME" > baixados/sidestore/sidestore.json
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: baixados/*/*
           generate_release_notes: true

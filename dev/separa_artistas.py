@@ -209,21 +209,24 @@ def main() -> None:
 
     guardado = json.loads(RECUO.read_text()) if RECUO.exists() else {}
     gravados = 0
-    for caminho, mudar, _ in seguros:
-        try:
-            t = ID3(caminho)
-            antes = {}
-            for quadro, partes_novas in mudar.items():
-                f = t.getall(quadro)
-                antes[quadro] = [str(x) for x in f[0].text] if f else None
-                t.setall(quadro, [{"TPE1": TPE1, "TPE2": TPE2}[quadro](encoding=3, text=partes_novas)])
-            t.save(caminho, v2_version=4)
-            guardado.setdefault(str(caminho), antes)
-            gravados += 1
-        except Exception as e:
-            print(f"erro em {caminho}: {e}", file=sys.stderr)
-    RECUO.parent.mkdir(parents=True, exist_ok=True)
-    RECUO.write_text(json.dumps(guardado, ensure_ascii=False, indent=1))
+    try:
+        for caminho, mudar, _ in seguros:
+            try:
+                t = ID3(caminho)
+                antes = {}
+                for quadro, partes_novas in mudar.items():
+                    f = t.getall(quadro)
+                    antes[quadro] = [str(x) for x in f[0].text] if f else None
+                    t.setall(quadro, [{"TPE1": TPE1, "TPE2": TPE2}[quadro](encoding=3, text=partes_novas)])
+                t.save(caminho, v2_version=4)
+                guardado.setdefault(str(caminho), antes)
+                gravados += 1
+            except Exception as e:
+                print(f"erro em {caminho}: {e}", file=sys.stderr)
+    finally:
+        # Mesmo com Ctrl-C ou erro no meio: o que já foi gravado tem de poder voltar.
+        RECUO.parent.mkdir(parents=True, exist_ok=True)
+        RECUO.write_text(json.dumps(guardado, ensure_ascii=False, indent=1))
     print(f"{gravados} arquivos separados; recuo em {RECUO}", file=sys.stderr)
 
 

@@ -172,6 +172,12 @@ else
   grep -E 'FAILED|Expected|Actual|\[E\]' <<<"$out" | head -10
   bad "flutter test: falhas (acima)"
 fi
+if out=$(python3 "$ROOT/dev/test_troca_por_melhor.py" 2>&1); then
+  ok "troca de músicas: duas trocas desfeitas devolvem o original"
+else
+  tail -5 <<<"$out"
+  bad "troca de músicas: o --desfazer não devolve o original (acima)"
+fi
 
 step "6. fuzzing do decodificador"
 mapfile -d '' SAMPLES < <(find "$ROOT/dev/music" -type f \( -name '*.mp3' -o -name '*.flac' -o -name '*.ogg' -o -name '*.m4a' -o -name '*.opus' -o -name '*.wav' \) -size -3M -print0 2>/dev/null)
@@ -180,7 +186,8 @@ if [ $FAST = 1 ]; then
 elif [ ${#SAMPLES[@]} -eq 0 ]; then
   info "fuzzing pulado: sem amostras em dev/music (dev/tools/gen_test_music.py)"
 else
-  (cd "$RUST" && cargo build --release --example fuzz_decode >/dev/null 2>&1)
+  # Sem compilar, os processos morrem sem "PÂNICO" no log e o passo daria ok.
+  (cd "$RUST" && cargo build --release --example fuzz_decode >/dev/null 2>&1) || bad "fuzz_decode não compilou (o fuzzing abaixo usaria um binário velho ou nenhum)"
   FZ="$RUST/target/release/examples/fuzz_decode"
   OUT=$(mktemp -d)
   jobs=$(( $(nproc) / 2 ))
@@ -200,6 +207,8 @@ else
   if grep -qE 'PÂNICO|TRAVOU' "$OUT"/*.log; then
     grep -hE 'PÂNICO|TRAVOU|caso:' "$OUT"/*.log | head -10
     bad "fuzzing: pânico ou travamento em $cases arquivos corrompidos (casos em $OUT)"
+  elif [ "$cases" -eq 0 ]; then
+    bad "fuzzing: nenhum caso rodou (logs em $OUT)"
   else
     ok "fuzzing: $cases arquivos de áudio corrompidos, nenhum pânico nem travamento"
     rm -rf "$OUT"
