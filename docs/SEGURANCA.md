@@ -122,7 +122,8 @@ a senha de quem o usa, para o servidor que quisesse. O que foi feito:
   `localhost`, `.local`, faixa da Tailscale). Senão um anúncio poderia rebaixar
   a conexão e a senha sairia em texto puro.
 - **Superfície do analyzer cortada.** Pela internet só passam `/api/hello`,
-  `/api/summary` e `/api/analysis/`. O painel e a API dos trabalhadores — que
+  `/api/summary`, `/api/vectors` e `/api/analysis/`; `/api/summary` e
+  `/api/vectors` exigem o login do player (u/t/s). O painel e a API dos trabalhadores — que
   baixa áudio com o login do dono — ficam para quem entra pela rede de casa.
 - **Cabeçalhos de identidade apagados na entrada.** `Remote-User`,
   `Remote-Email`, `Remote-Name`, `X-Forwarded-User` e `X-Authenticated-User`
@@ -172,6 +173,22 @@ superfície mais sensível que existe, então:
 - **FileProvider só da pasta `updates/`**, sem exportar, com permissão de
   leitura dada apenas ao instalador naquela chamada.
 
+## Auditoria de 29/11/2026
+
+Duas rodadas de leitura do código inteiro (Android nativo, scripts de `dev/`, CI, player, Connect/Festa, motor e servidores). Os consertos que mexem com segurança:
+
+| Gravidade | Onde | O problema | Correção |
+|---|---|---|---|
+| Média | CI (release) | As Actions de terceiros (`subosito/flutter-action`, `softprops/action-gh-release`) iam por etiqueta `@v2`, que o dono pode apontar para outro código, no job que tem a chave de assinatura do APK | Presas pelo SHA do commit; token só de leitura no topo, escrita só no job que publica |
+| Média | CI (release) | O release saía sem rodar nenhum teste, e a atualização automática o entrega a todos | Job `conferir` antes dos builds: `flutter analyze` e `flutter test`, e a seção do NOVIDADES.md |
+| Média | Festa (Bluetooth) | O tamanho do quadro vinha do outro aparelho e a memória era reservada antes de ler (até 16 MB por conexão, antes de aceito) | O quadro grande cresce só com o que chega de fato |
+| Média | Festa (Nearby) | Um convidado anunciava 65.535 pedaços de 30 KB e enchia a memória do dono; arquivos sem a mensagem deles ficavam no disco | Teto de 256 pedaços e de 4 arquivos esperando |
+| Média | Recomendação offline | Arquivo de vetores com contagem falsa no cabeçalho pedia ~283 GB e derrubava o app a cada abertura | Contagens conferidas com o tamanho do arquivo antes de reservar |
+| Baixa | Portal | `http://casa:80@fora.com` passava por endereço de casa: o `@` saía junto com a porta | `@` recusado antes de tirar a porta; casos no teste |
+| Baixa | Festa | Pedidos de entrada sem teto: um script na rede enchia o dono de avisos | No máximo 10 pedidos esperando |
+| Baixa | Modelo do analisador | Checksum vazio pulava a conferência do modelo baixado | Sem checksum que confira, não instala |
+| Baixa | Portal | A chave particular nascia legível por todos e só depois virava 600 | Já criada com permissão 600 |
+
 ## Riscos que ficam (aceitos)
 
 - **Bluetooth próprio da Festa sem criptografia** (BLE/L2CAP e RFCOMM no
@@ -203,8 +220,15 @@ superfície mais sensível que existe, então:
   saem quando essas bibliotecas atualizarem.
 - **Navidrome exposto à internet pelo portal.** Quem tiver o link chega na
   tela de entrada do Navidrome; o que segura é a senha dele. É a troca
-  consciente por poder compartilhar com amigos. O Navidrome tem limite de
-  tentativas próprio, e o túnel fica atrás da Cloudflare.
+  consciente por poder compartilhar com amigos. A tela web do Navidrome tem
+  limite de tentativas próprio, mas a API `/rest` não tem (testado no 0.63.2:
+  13 senhas erradas seguidas, nenhum freio). Por isso o portal conta as
+  respostas "senha errada" (código 40 do `/rest`, em XML, JSON ou JSONP — o
+  `f=jsonp` sai como `application/javascript` e escapava da contagem — e 401
+  da análise) por
+  cliente — `CF-Connecting-IP` pela Cloudflare, `X-Forwarded-For` pelo
+  Funnel — e responde 429 depois de uns 10 erros; cada erro a mais tranca 30 s.
+  Mesmo assim a senha tem de ser longa e aleatória.
 - **Endereço do túnel é público por desenho.** O anúncio fica num endereço
   fixo e sem senha: quem souber o link do portal descobre o túnel de hoje. A
   proteção não é o segredo do endereço, é a senha do Navidrome.
