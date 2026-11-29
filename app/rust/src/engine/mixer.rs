@@ -609,6 +609,23 @@ impl ActiveTransition {
             _ => false,
         }
     }
+
+    /// Volume que as curvas dão agora a (A, B) — as mesmas do render.
+    fn vols(&self, rate: u32) -> (f32, f32) {
+        let len_f = self.len.max(1) as f32;
+        let t = self.pos as f32 / len_f;
+        match &self.kind {
+            Transition::Crossfade { .. } => (smooth_out(t), smooth_in(t)),
+            Transition::Automix(e) => {
+                let s = e.swap_at as f32 / len_f;
+                let b = (e.beat as f32 / len_f).max(1e-4);
+                let fade = (0.02 * rate as f32 / len_f).max(1e-6);
+                let a = if e.mute_from { 0.0 } else { outgoing_vol(e.style, t, s, fade) };
+                (a, incoming_vol(e.style, t, s, b))
+            }
+            _ => (1.0, 1.0),
+        }
+    }
 }
 
 pub struct Mixer {
@@ -696,14 +713,26 @@ impl Mixer {
         }
     }
 
+    /// Larga a transição no meio (troca, seek, stop). Durante ela o volume vem
+    /// das curvas e o `fade` dos decks fica em 1: sem isto o fade-out partiria
+    /// do volume cheio (estalo) e o motor seguiria acordando a cada 20 ms.
+    fn drop_transition(&mut self) {
+        let Some(mut tr) = self.transition.take() else { return };
+        self.shared.transitioning.store(false, Ordering::Relaxed);
+        let (a, b) = tr.vols(self.rate);
+        tr.from.fade = Ramp::new(a * tr.from.fade.v);
+        if let Some(cur) = self.current.as_mut() {
+            cur.fade = Ramp::new(b * cur.fade.v);
+        }
+        self.fade_out(tr.from);
+    }
+
     fn drain_commands(&mut self) {
         while let Ok(cmd) = self.cmd_rx.pop() {
             match cmd {
                 MixerCmd::Play(src) => {
                     let token = src.shared.token;
-                    if let Some(tr) = self.transition.take() {
-                        self.fade_out(tr.from);
-                    }
+                    self.drop_transition();
                     if let Some(cur) = self.current.take() {
                         self.fade_out(cur);
                     }
@@ -720,9 +749,7 @@ impl Mixer {
                 }
                 MixerCmd::ReplaceCurrent(src) => {
                     let token = src.shared.token;
-                    if let Some(tr) = self.transition.take() {
-                        self.fade_out(tr.from);
-                    }
+                    self.drop_transition();
                     if let Some(cur) = self.current.take() {
                         self.fade_out(cur);
                     }
@@ -752,9 +779,7 @@ impl Mixer {
                     }
                 }
                 MixerCmd::Stop => {
-                    if let Some(tr) = self.transition.take() {
-                        self.fade_out(tr.from);
-                    }
+                    self.drop_transition();
                     if let Some(cur) = self.current.take() {
                         self.fade_out(cur);
                     }
@@ -838,9 +863,13 @@ impl Mixer {
             }
             Transition::Crossfade { frames } => {
                 let mut len = *frames;
-                let next_total = next.src.shared.total_frames.load(Ordering::Relaxed);
-                if next_total != super::deck::UNKNOWN {
-                    len = len.min(next_total / 2);
+                // No máximo um terço de cada lado: até a faixa curta toca um
+                // terço sozinha (com metade na entrada, a saída vinha colada).
+                for total in [&next.src.shared.total_frames, &cur.src.shared.total_frames] {
+                    let total = total.load(Ordering::Relaxed);
+                    if total != super::deck::UNKNOWN {
+                        len = len.min(total / 3);
+                    }
                 }
                 Some(len).filter(|l| *l > 0)
             }
@@ -856,6 +885,15 @@ impl Mixer {
         if let Some((_, Transition::Automix(exec))) = self.next.as_ref() {
             // Começa quando A chega no frame planejado (na linha do tempo original).
             let sh = &cur.src.shared;
+            // Já passou do ponto (a próxima ficou pronta tarde, ou um seek pulou
+            // o ponto): mixar agora deixaria as batidas fora do lugar. Sem
+            // transição, a próxima entra num corte no fim da faixa (`advance`).
+            // A partida no ponto é exata (o render corta o bloco nele); a folga
+            // de 2 blocos é porque a próxima ficar pronta só é vista entre um
+            // bloco e outro (até 1 de atraso), e ~20 ms ainda não embola o bumbo.
+            if sh.native_position() > exec.start_native + 2 * BLOCK as u64 {
+                return None;
+            }
             let start_frame = sh.start_frame.load(Ordering::Relaxed);
             let lead = sh.lead_in.load(Ordering::Relaxed);
             let target = lead + sh.native_to_played(exec.start_native.saturating_sub(start_frame));
@@ -947,8 +985,8 @@ impl Mixer {
             match &self.transition {
                 Some(tr) if matches!(tr.kind, Transition::Crossfade { .. }) => {
                     for i in 0..n {
-                        let t = ((tr.pos + i as u64) as f32 / tr.len as f32).min(1.0);
-                        let g = gain * cur.fade.tick() * (t * FRAC_PI_2).sin();
+                        let t = (tr.pos + i as u64) as f32 / tr.len as f32;
+                        let g = gain * cur.fade.tick() * smooth_in(t);
                         block[i * 2] += scratch[i * 2] * g;
                         block[i * 2 + 1] += scratch[i * 2 + 1] * g;
                     }
@@ -995,8 +1033,7 @@ impl Mixer {
                     let crossfade = matches!(kind, Transition::Crossfade { .. });
                     for i in 0..n {
                         let curve = if crossfade {
-                            let t = ((tr.pos + i as u64) as f32 / tr.len as f32).min(1.0);
-                            (t * FRAC_PI_2).cos()
+                            smooth_out((tr.pos + i as u64) as f32 / tr.len as f32)
                         } else {
                             1.0
                         };
@@ -1058,12 +1095,10 @@ impl Mixer {
         if transition_done {
             if let Some(tr) = self.transition.take() {
                 // Terminou antes da hora (faixa mais curta que o estimado): evita salto de volume.
-                if let (Transition::Crossfade { .. }, Some(cur)) = (&tr.kind, self.current.as_mut()) {
-                    if tr.pos < tr.len {
-                        let v = (tr.pos as f32 / tr.len as f32 * FRAC_PI_2).sin();
-                        cur.fade = Ramp::new(v * cur.fade.v);
-                        let frames = self.rate / 20;
-                        cur.fade.set(1.0, frames);
+                if tr.pos < tr.len {
+                    if let Some(cur) = self.current.as_mut() {
+                        cur.fade = Ramp::new(tr.vols(self.rate).1 * cur.fade.v);
+                        cur.fade.set(1.0, self.rate / 20);
                     }
                 }
                 let token = tr.from.token();
@@ -1122,10 +1157,9 @@ fn automix_incoming(slot: &mut Slot, e: &AutomixExec, pos: u64, len: u64, buf: &
         let t = (pos + i as u64) as f32 / len_f;
         let (l, r) = (buf[i * 2], buf[i * 2 + 1]);
         let (mut l2, mut r2);
-        let vol;
+        let vol = incoming_vol(e.style, t, s, b);
         match e.style {
             MixStyle::BassSwap | MixStyle::Auto => {
-                vol = if t < 0.25 { smooth_in(t / 0.25) } else { 1.0 };
                 let kill = if t < s { 1.0 } else { (1.0 - (t - s) / b).clamp(0.0, 1.0) };
                 let (lo_l, _) = slot.fx.bass.run(l, 0);
                 let (lo_r, _) = slot.fx.bass.run(r, 1);
@@ -1133,7 +1167,6 @@ fn automix_incoming(slot: &mut Slot, e: &AutomixExec, pos: u64, len: u64, buf: &
                 r2 = r - kill * lo_r;
             }
             MixStyle::Filter => {
-                vol = if t < 0.3 { smooth_in(t / 0.3) } else { 1.0 };
                 if i % FX_STEP == 0 {
                     let x = (t / 0.7).clamp(0.0, 1.0);
                     slot.fx.sweep.set(300.0 * (66.0f32).powf(x), rate);
@@ -1147,24 +1180,34 @@ fn automix_incoming(slot: &mut Slot, e: &AutomixExec, pos: u64, len: u64, buf: &
                     r2 = r2 * (1.0 - w) + r * w;
                 }
             }
-            MixStyle::Echo => {
-                vol = if t < s { 0.0 } else { smooth_in((t - s) / b) };
-                l2 = l;
-                r2 = r;
-            }
-            MixStyle::Blend => {
-                vol = smooth_in(t);
-                l2 = l;
-                r2 = r;
-            }
-            MixStyle::Cut => {
-                vol = smooth_in(t);
+            MixStyle::Echo | MixStyle::Blend | MixStyle::Cut => {
                 l2 = l;
                 r2 = r;
             }
         }
         buf[i * 2] = l2 * vol;
         buf[i * 2 + 1] = r2 * vol;
+    }
+}
+
+/// Volume de B no ponto `t` da transição, por estilo.
+fn incoming_vol(style: MixStyle, t: f32, s: f32, b: f32) -> f32 {
+    match style {
+        MixStyle::BassSwap | MixStyle::Auto => if t < 0.25 { smooth_in(t / 0.25) } else { 1.0 },
+        MixStyle::Filter => if t < 0.3 { smooth_in(t / 0.3) } else { 1.0 },
+        MixStyle::Echo => if t < s { 0.0 } else { smooth_in((t - s) / b) },
+        MixStyle::Blend | MixStyle::Cut => smooth_in(t),
+    }
+}
+
+/// Volume de A no ponto `t`; no eco é o da música seca (a cauda vem da
+/// linha de atraso, por fora deste volume).
+fn outgoing_vol(style: MixStyle, t: f32, s: f32, echo_fade: f32) -> f32 {
+    match style {
+        MixStyle::BassSwap | MixStyle::Auto => if t < s { 1.0 } else { smooth_out((t - s) / (1.0 - s).max(1e-4)) },
+        MixStyle::Filter => if t < 0.7 { 1.0 } else { smooth_out((t - 0.7) / 0.3) },
+        MixStyle::Echo => if t < s { 1.0 } else { (1.0 - (t - s) / echo_fade).clamp(0.0, 1.0) },
+        MixStyle::Blend | MixStyle::Cut => smooth_out(t),
     }
 }
 
@@ -1201,14 +1244,14 @@ fn automix_outgoing(
     }
     let echo_frames = (e.echo_buf.len() / 2).max(1);
     let delay = (e.beat as usize).clamp(1, echo_frames - 1);
+    let fade = (0.02 * rate as f32 / len_f).max(1e-6);
     for i in 0..frames {
         let t = (pos + i as u64) as f32 / len_f;
         let (l, r) = (buf[i * 2], buf[i * 2 + 1]);
         let (mut l2, mut r2) = (l, r);
-        let vol;
+        let mut vol = outgoing_vol(e.style, t, s, fade);
         match e.style {
             MixStyle::BassSwap | MixStyle::Auto => {
-                vol = if t < s { 1.0 } else { smooth_out((t - s) / (1.0 - s).max(1e-4)) };
                 let kill = if t < s { 0.0 } else { ((t - s) / b).clamp(0.0, 1.0) };
                 let (lo_l, _) = slot.fx.bass.run(l, 0);
                 let (lo_r, _) = slot.fx.bass.run(r, 1);
@@ -1216,7 +1259,6 @@ fn automix_outgoing(
                 r2 = r - kill * lo_r;
             }
             MixStyle::Filter => {
-                vol = if t < 0.7 { 1.0 } else { smooth_out((t - 0.7) / 0.3) };
                 if i % FX_STEP == 0 {
                     slot.fx.sweep.set(20.0 * (100.0f32).powf(t.clamp(0.0, 1.0)), rate);
                 }
@@ -1229,8 +1271,7 @@ fn automix_outgoing(
                 // linha, repetindo a última batida e sumindo (0,55 por
                 // repetição). Sem esse "pré-rolo", a primeira repetição só
                 // viria uma batida depois e ficava um buraco no meio da troca.
-                let fade = (0.02 * rate as f32 / len_f).max(1e-6);
-                let dry = if t < s { 1.0 } else { (1.0 - (t - s) / fade).clamp(0.0, 1.0) };
+                let dry = vol;
                 let echoing = t >= s;
                 if !e.echo_buf.is_empty() {
                     let w = e.echo_pos % echo_frames;
@@ -1250,9 +1291,7 @@ fn automix_outgoing(
                 }
                 vol = 1.0;
             }
-            MixStyle::Blend | MixStyle::Cut => {
-                vol = smooth_out(t);
-            }
+            MixStyle::Blend | MixStyle::Cut => {}
         }
         let m = if e.mute_from { 0.0 } else { vol };
         buf[i * 2] = l2 * m;
@@ -1756,5 +1795,107 @@ mod mixer_vinyl_tests {
         let antes = b.mixer.vinyl.step;
         b.mixer.set_rate(96000);
         assert!((b.mixer.vinyl.step - antes / 2.0).abs() < 1e-9, "a rampa não acompanhou a taxa");
+    }
+
+    /// Mixer vazio: os testes de transição põem os decks.
+    fn mesa() -> Bancada {
+        let (cmd, cmd_rx) = rtrb::RingBuffer::<MixerCmd>::new(32);
+        let (ev_tx, ev) = rtrb::RingBuffer::<MixerEvent>::new(64);
+        Bancada { mixer: Mixer::new(48000, cmd_rx, ev_tx), cmd, _ev: ev, _p: rtrb::RingBuffer::new(1).0 }
+    }
+
+    /// Deck todo decodificado com o sinal constante (l, r): o volume de
+    /// cada deck aparece direto na saída.
+    fn deck(token: u64, frames: usize, l: f32, r: f32) -> Box<DeckSource> {
+        let (mut p, c) = rtrb::RingBuffer::<f32>::new(frames * 2);
+        for _ in 0..frames {
+            p.push(l).unwrap();
+            p.push(r).unwrap();
+        }
+        let shared = DeckShared::new(token, 48000);
+        shared.total_frames.store(frames as u64, Ordering::Relaxed);
+        shared.eof.store(true, Ordering::Release);
+        shared.ready.store(true, Ordering::Release);
+        Box::new(DeckSource { shared, ring: c, gain: 1.0 })
+    }
+
+    #[test]
+    fn interromper_a_transicao_nao_sobe_o_volume() {
+        let mut b = mesa();
+        // A só no canal esquerdo, B só no direito: cada canal mede um deck.
+        b.cmd.push(MixerCmd::Play(deck(1, 19200, 0.5, 0.0))).unwrap();
+        b.cmd
+            .push(MixerCmd::SetNext(Some(deck(2, 48000, 0.0, 0.5)), Transition::Crossfade { frames: 4800 }))
+            .unwrap();
+        // O crossfade começa a 4800 frames do fim de A; para em 80% dele.
+        let out = toca(&mut b, 19200 - 4800 + 3840);
+        assert!(b.mixer.shared.transitioning.load(Ordering::Relaxed));
+        let (a, bb) = (out[out.len() - 2], out[out.len() - 1]);
+        b.cmd.push(MixerCmd::Play(deck(3, 4800, 0.0, 0.0))).unwrap();
+        let out = toca(&mut b, 480);
+        assert!(!b.mixer.shared.transitioning.load(Ordering::Relaxed), "a transição largada ficou marcada");
+        let (pa, pb) = out.chunks(2).fold((0f32, 0f32), |(x, y), f| (x.max(f[0]), y.max(f[1])));
+        assert!(pa <= a + 1e-4 && pb <= bb + 1e-4, "o volume subiu: A {a} → {pa}, B {bb} → {pb}");
+    }
+
+    #[test]
+    fn faixa_curta_toca_um_terco_sozinha() {
+        let mut b = mesa();
+        let transicionando = |b: &Bancada| b.mixer.shared.transitioning.load(Ordering::Relaxed);
+        b.cmd.push(MixerCmd::Play(deck(1, 9600, 0.5, 0.5))).unwrap();
+        b.cmd
+            .push(MixerCmd::SetNext(Some(deck(2, 4800, 0.5, 0.5)), Transition::Crossfade { frames: 2880 }))
+            .unwrap();
+        for _ in 0..1000 {
+            if transicionando(&b) {
+                break;
+            }
+            toca(&mut b, 48);
+        }
+        b.cmd
+            .push(MixerCmd::SetNext(Some(deck(3, 48000, 0.5, 0.5)), Transition::Crossfade { frames: 2880 }))
+            .unwrap();
+        let mut sozinha = 0;
+        for _ in 0..1000 {
+            if b.mixer.shared.current.load(Ordering::Relaxed) == 3 {
+                break;
+            }
+            toca(&mut b, 48);
+            if !transicionando(&b) {
+                sozinha += 48;
+            }
+        }
+        assert_eq!(b.mixer.shared.current.load(Ordering::Relaxed), 3, "a seguinte não entrou");
+        assert!(sozinha >= 4800 / 3 - 48, "a faixa curta tocou sozinha só {sozinha} de 4800 frames");
+    }
+
+    #[test]
+    fn automix_atrasado_nao_mixa_e_a_proxima_entra() {
+        let mut b = mesa();
+        b.cmd.push(MixerCmd::Play(deck(1, 9600, 0.5, 0.5))).unwrap();
+        let prox = deck(2, 48000, 0.25, 0.25);
+        let sh = prox.shared.clone();
+        sh.ready.store(false, Ordering::Release);
+        let exec = AutomixExec {
+            style: MixStyle::Blend,
+            start_native: 4800,
+            len: 2400,
+            swap_at: 1200,
+            beat: 480,
+            echo_buf: vec![0.0; 4800 * 2],
+            echo_pos: 0,
+            mute_from: false,
+        };
+        b.cmd.push(MixerCmd::SetNext(Some(prox), Transition::Automix(Box::new(exec)))).unwrap();
+        // B fica pronta bem depois do ponto planejado (4800).
+        toca(&mut b, 6000);
+        sh.ready.store(true, Ordering::Release);
+        let mut out = Vec::new();
+        for _ in 0..20 {
+            out = toca(&mut b, 480);
+            assert!(!b.mixer.shared.transitioning.load(Ordering::Relaxed), "mixou com as batidas fora do lugar");
+        }
+        assert_eq!(b.mixer.shared.current.load(Ordering::Relaxed), 2, "a próxima não entrou");
+        assert!((out[out.len() - 1] - 0.25).abs() < 1e-4, "a próxima não está tocando: {}", out[out.len() - 1]);
     }
 }

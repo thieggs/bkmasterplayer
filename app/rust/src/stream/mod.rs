@@ -14,7 +14,7 @@ mod rangeset;
 pub use offline::{OfflineItem, OfflineState, OfflineStatus, OfflineTrack};
 pub use rangeset::RangeSet;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -44,7 +44,6 @@ struct DlState {
     ranges: RangeSet,
     total_len: Option<u64>,
     headers_known: bool,
-    supports_ranges: bool,
     complete: bool,
     error: Option<String>,
     want_pos: u64,
@@ -144,7 +143,8 @@ impl Download {
             }
             let resp = match req.call() {
                 Ok(r) => r,
-                Err(ureq::Error::StatusCode(code)) => {
+                // 5xx (túnel/proxy caindo) cai no retry abaixo; só 4xx é definitivo.
+                Err(ureq::Error::StatusCode(code)) if code < 500 => {
                     return self.set_error(format!("HTTP {code}"));
                 }
                 Err(e) => {
@@ -179,7 +179,8 @@ impl Download {
                     .and_then(|cr| cr.rsplit('/').next().and_then(|t| t.trim().parse::<u64>().ok()));
                 (start, total, true)
             } else {
-                let ranged = header("accept-ranges").is_some_and(|v| v.contains("bytes"));
+                // Se mandamos Range e veio 200, o servidor o ignora: não pular, senão reconecta para sempre.
+                let ranged = start == 0 && header("accept-ranges").is_some_and(|v| v.contains("bytes"));
                 (0, content_length, ranged)
             };
             {
@@ -187,7 +188,6 @@ impl Download {
                 if total.is_some() {
                     st.total_len = total;
                 }
-                st.supports_ranges = ranged;
                 st.content_type = content_type;
                 st.headers_known = true;
                 self.cond.notify_all();
@@ -227,8 +227,8 @@ impl Download {
                 self.cond.notify_all();
                 let want = st.want_pos;
                 let want_missing = st.total_len.is_none_or(|t| want < t) && !st.ranges.contains(want);
-                // Só dá pra pular numa conexão com Range (206); sem isso, lê até o fim.
-                if status == 206 {
+                // Só dá pra pular se o servidor aceita Range (206, ou 200 anunciando); sem isso, lê até o fim.
+                if status == 206 || ranged {
                     let redirect = want_missing && (want < write_pos || want > pos + REDIRECT_WINDOW);
                     if redirect || st.ranges.contiguous_end(pos).is_some() {
                         break;
@@ -309,7 +309,7 @@ impl HttpSource {
         let mut st = self.dl.state.lock();
         while !st.headers_known {
             if self.cancel.load(Ordering::Relaxed) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelado"));
+                return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "cancelado"));
             }
             self.dl.cond.wait_for(&mut st, Duration::from_millis(100));
         }
@@ -342,7 +342,7 @@ impl Read for HttpSource {
                 return Err(io::Error::other(e.clone()));
             }
             if self.cancel.load(Ordering::Relaxed) || self.dl.cancel.load(Ordering::Relaxed) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelado"));
+                return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "cancelado"));
             }
             if st.want_pos != self.pos {
                 st.want_pos = self.pos;
@@ -439,10 +439,21 @@ impl DownloadManager {
         })
     }
 
+    /// Grava de uma vez (`.tmp` + rename), com a trava presa: um arquivo pela
+    /// metade (queda de luz, app morto) era lido como lista vazia e a limpeza
+    /// do cache apagava as offline; duas gravações soltas chegavam fora de ordem.
     fn save_pinned(&self) {
-        let list: Vec<String> = self.pinned.lock().iter().cloned().collect();
-        if let Ok(json) = serde_json::to_vec(&list) {
-            let _ = fs::write(self.cache_dir.join("pinned.json"), json);
+        let pinned = self.pinned.lock();
+        let Ok(json) = serde_json::to_vec(&*pinned) else { return };
+        let (tmp, path) = (self.cache_dir.join("pinned.json.tmp"), self.cache_dir.join("pinned.json"));
+        let write = || -> io::Result<()> {
+            let mut f = File::create(&tmp)?;
+            f.write_all(&json)?;
+            f.sync_all()?;
+            fs::rename(&tmp, &path)
+        };
+        if let Err(e) = write() {
+            log::warn!("pinned.json: {e}");
         }
     }
 
@@ -588,7 +599,9 @@ impl DownloadManager {
     pub fn evict(&self, keep: &[String]) {
         let limit = self.limit_bytes.load(Ordering::Relaxed);
         let pinned: Vec<String> = self.pinned.lock().iter().cloned().collect();
-        let protected: Vec<PathBuf> = keep
+        // Conjunto, não lista: com a biblioteca toda offline (~5 mil) a busca
+        // linear por arquivo custava ~1 s de CPU a cada música baixada.
+        let protected: HashSet<PathBuf> = keep
             .iter()
             .chain(self.active.lock().keys())
             .chain(pinned.iter())
@@ -631,9 +644,9 @@ impl DownloadManager {
 
     /// Limpa o cache comum (mantém downloads em andamento e as offline).
     pub fn clear(&self) {
-        let mut keep: Vec<PathBuf> = self.active.lock().keys().map(|k| self.paths(k).0).collect();
+        let mut keep: HashSet<PathBuf> = self.active.lock().keys().map(|k| self.paths(k).0).collect();
         keep.extend(self.pinned.lock().iter().map(|k| self.paths(k).1));
-        keep.push(self.cache_dir.join("pinned.json"));
+        keep.insert(self.cache_dir.join("pinned.json"));
         if let Ok(rd) = fs::read_dir(&self.cache_dir) {
             for e in rd.flatten() {
                 if !keep.contains(&e.path()) {
@@ -859,6 +872,30 @@ mod tests {
     }
 
     #[test]
+    fn cache_cleanup_never_deletes_offline_songs() {
+        let dir = tmpdir("evict");
+        let mgr = Arc::new(DownloadManager::new(&dir, 0).unwrap());
+        // Já no disco: o pin só marca, não baixa (a URL nem existe).
+        for k in ["offline", "comum"] {
+            fs::write(mgr.paths(k).1, vec![1u8; 4096]).unwrap();
+        }
+        mgr.pin(vec![offline_track("offline", "http://127.0.0.1:9/x", 4096)]);
+        mgr.evict(&[]);
+        assert!(mgr.is_cached("offline"), "o limite do cache apagou uma offline");
+        assert!(!mgr.is_cached("comum"));
+        fs::write(mgr.paths("comum").1, vec![1u8; 4096]).unwrap();
+        mgr.clear();
+        assert!(mgr.is_cached("offline"), "limpar o cache apagou uma offline");
+        assert!(!mgr.is_cached("comum"));
+        // A marca sobrevive ao app fechar: aberto de novo, a limpeza ainda poupa.
+        drop(mgr);
+        let mgr = DownloadManager::new(&dir, 0).unwrap();
+        assert!(mgr.pinned.lock().contains("offline"));
+        mgr.evict(&[]);
+        assert!(mgr.is_cached("offline"));
+    }
+
+    #[test]
     fn sequential_read_matches() {
         let d = data(3_000_000);
         let url = serve(d.clone(), true);
@@ -897,6 +934,21 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(mgr.is_cached("k2"));
+    }
+
+    #[test]
+    fn seek_does_not_wait_for_first_connection() {
+        let d = data(4_000_000);
+        // ~490 corridas de 8 KB x 20 ms: o download inteiro levaria ~10 s.
+        let url = serve_with(d.clone(), true, 20_000);
+        let mgr = DownloadManager::new(tmpdir("seekslow"), u64::MAX).unwrap();
+        let mut src = mgr.open(Some("k2s"), &url, Arc::new(AtomicBool::new(false))).unwrap().source;
+        let t = std::time::Instant::now();
+        src.seek(SeekFrom::Start(3_000_000)).unwrap();
+        let mut buf = vec![0u8; 1000];
+        src.read_exact(&mut buf).unwrap();
+        assert_eq!(&buf[..], &d[3_000_000..3_001_000]);
+        assert!(t.elapsed() < Duration::from_secs(2), "seek esperou o download: {:?}", t.elapsed());
     }
 
     #[test]

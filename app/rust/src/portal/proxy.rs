@@ -10,13 +10,14 @@
 //! absolutos (`/app`, `/rest`), então pendurá-lo num prefixo exigiria mexer
 //! na configuração do Navidrome — que é do usuário e não se toca.
 
+use std::collections::HashMap;
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Result};
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use tiny_http::{Header, Method, Request, Response, StatusCode};
 use ureq::config::AutoHeaderValue;
 
@@ -37,6 +38,11 @@ const HOP_BY_HOP: [&str; 8] =
 /// Cabeçalhos de "quem é você" que um proxy reverso confiaria. Vindos da
 /// internet são uma tentativa de entrar como outra pessoa: somem na entrada.
 const IDENTITY_SPOOF: [&str; 5] = ["remote-user", "remote-email", "remote-name", "x-forwarded-user", "x-authenticated-user"];
+/// Cada senha errada empurra o "pode tentar de novo" do cliente 30 s para
+/// frente; passou de 5 min acumulados (uns 10 erros seguidos), ele leva 429.
+/// Uma rajada paga a conta inteira: 500 tentativas juntas fecham ~4 h.
+const FAILURE_COST: Duration = Duration::from_secs(30);
+const FAILURE_SLACK: Duration = Duration::from_secs(300);
 
 static STOP: AtomicBool = AtomicBool::new(false);
 static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
@@ -74,6 +80,28 @@ struct App {
     cfg: Config,
     board: Arc<Board>,
     agent: ureq::Agent,
+    failures: Failures,
+}
+
+/// Senhas erradas por cliente. A API Subsonic do Navidrome não tem limite
+/// de tentativas (a tela web tem), e o portal a deixa aberta para a internet.
+#[derive(Default)]
+struct Failures(Mutex<HashMap<String, Instant>>);
+
+impl Failures {
+    fn blocked(&self, who: &str) -> bool {
+        self.0.lock().get(who).is_some_and(|until| until.saturating_duration_since(Instant::now()) > FAILURE_SLACK)
+    }
+
+    fn add(&self, who: &str) {
+        let now = Instant::now();
+        let mut m = self.0.lock();
+        if m.len() > 10_000 {
+            m.retain(|_, until| *until > now);
+        }
+        let until = m.entry(who.to_string()).or_insert(now);
+        *until = (*until).max(now) + FAILURE_COST;
+    }
 }
 
 pub fn serve(cfg: Config, board: Arc<Board>) -> Result<()> {
@@ -94,7 +122,7 @@ pub fn serve(cfg: Config, board: Arc<Board>) -> Result<()> {
         .user_agent(concat!("BKmasterplayer-portal/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    let app = Arc::new(App { cfg, board, agent });
+    let app = Arc::new(App { cfg, board, agent, failures: Failures::default() });
     eprintln!("portal no ar em http://{listen}");
     // SAFETY: o tratador só grava num AtomicBool (seguro dentro de um sinal).
     unsafe {
@@ -144,6 +172,13 @@ impl App {
             let _ = req.respond(r);
             return;
         }
+        let who = client_key(|n| header(&req, n));
+        if self.failures.blocked(&who) {
+            let wait = Header::from_bytes(&b"Retry-After"[..], &b"300"[..]).expect("cabeçalho fixo");
+            let _ = req.respond(text(429, "senha errada vezes demais; espere uns minutos").with_header(wait));
+            return;
+        }
+        let analysis = path.starts_with(ANALYSIS_PREFIX);
         let target = match path.strip_prefix(ANALYSIS_PREFIX) {
             Some(rest) => {
                 let rest = if rest.is_empty() { "/" } else { rest };
@@ -167,7 +202,11 @@ impl App {
                 format!("{}{}", self.cfg.navidrome, raw)
             }
         };
-        match self.forward(&mut req, &target) {
+        let answer = self.forward(&mut req, &target, analysis);
+        if let Ok((_, true)) = answer {
+            self.failures.add(&who);
+        }
+        match answer.map(|(a, _)| a) {
             Ok(Answer::Whole(resp)) => {
                 // A conexão cai no meio de uma música o tempo todo (pular
                 // faixa, tela desligada): é rotina, não erro.
@@ -183,7 +222,8 @@ impl App {
         }
     }
 
-    fn forward(&self, req: &mut Request, target: &str) -> Result<Answer> {
+    /// Repassa o pedido; o `bool` diz se a resposta foi "senha errada".
+    fn forward(&self, req: &mut Request, target: &str, analysis: bool) -> Result<(Answer, bool)> {
         let method = req.method().clone();
         let mut out = ureq::http::Request::builder().method(method.as_str()).uri(target);
         for h in req.headers() {
@@ -203,11 +243,8 @@ impl App {
             self.agent.run(out.body(ureq::SendBody::none())?)?
         };
         let status = resp.status().as_u16();
-        let live = resp
-            .headers()
-            .get("content-type")
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| v.trim_start().to_ascii_lowercase().starts_with("text/event-stream"));
+        let ctype = resp.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").trim_start().to_ascii_lowercase();
+        let live = ctype.starts_with("text/event-stream");
         let mut headers = Vec::new();
         let mut length = None;
         for (name, value) in resp.headers() {
@@ -220,16 +257,29 @@ impl App {
                 length = value.to_str().ok().and_then(|v| v.parse::<usize>().ok());
                 continue;
             }
-            if let (Ok(v), Ok(h)) = (value.to_str(), Header::from_bytes(name.as_str().as_bytes(), value.as_bytes())) {
-                let _ = v;
+            if let Ok(h) = Header::from_bytes(name.as_str().as_bytes(), value.as_bytes()) {
                 headers.push(h);
             }
         }
-        let reader: Box<dyn Read + Send> = Box::new(resp.into_body().into_reader());
+        let mut reader: Box<dyn Read + Send> = Box::new(resp.into_body().into_reader());
         if live {
-            return Ok(Answer::Live(Live { status, headers, reader }));
+            return Ok((Answer::Live(Live { status, headers, reader }), false));
         }
-        Ok(Answer::Whole(Response::new(StatusCode(status), headers, reader, length, None)))
+        // O coordenador confere o login do player no Navidrome: um 401 dele
+        // é uma senha testada. A API Subsonic responde senha errada com o
+        // erro no começo do corpo, então só ele é espiado e depois devolvido.
+        let wrong = if analysis {
+            status == 401
+        } else if subsonic_body(&ctype) {
+            let mut head = Vec::with_capacity(512);
+            Read::take(&mut reader, 512).read_to_end(&mut head)?;
+            let wrong = wrong_password(&head);
+            reader = Box::new(std::io::Cursor::new(head).chain(reader));
+            wrong
+        } else {
+            false
+        };
+        Ok((Answer::Whole(Response::new(StatusCode(status), headers, reader, length, None)), wrong))
     }
 }
 
@@ -286,8 +336,42 @@ impl Live {
 /// verdade): o app e os clientes Subsonic não pedem HTML, e um pedido que
 /// já veio pela Cloudflare não traz a marca do Funnel, então não há volta.
 fn browser_detour(req: &Request, raw: &str, music: &str) -> Option<String> {
-    let header = |n: &str| req.headers().iter().find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(n)).map(|h| h.value.as_str().to_string());
-    detour(*req.method() == Method::Get, header, raw, music)
+    detour(*req.method() == Method::Get, |n| header(req, n), raw, music)
+}
+
+fn header(req: &Request, name: &str) -> Option<String> {
+    req.headers().iter().find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name)).map(|h| h.value.as_str().to_string())
+}
+
+/// Quem está do outro lado, para contar as senhas erradas.
+///
+/// Todo pedido chega pelo 127.0.0.1 (cloudflared e Tailscale rodam aqui),
+/// então o endereço vem dos cabeçalhos, e só dos que o cliente não forja: a
+/// Cloudflare sobrescreve o `CF-Connecting-IP`; o Tailscale põe a marca do
+/// Funnel e o `X-Forwarded-For` (o último da lista é o que ele viu). Pedido
+/// com as duas marcas é alguém forjando uma delas: cai num balde só.
+fn client_key(header: impl Fn(&str) -> Option<String>) -> String {
+    match (header("Tailscale-Funnel-Request").is_some(), header("CF-Connecting-IP")) {
+        (false, Some(ip)) => ip.trim().to_string(),
+        (true, None) => match header("X-Forwarded-For").as_deref().and_then(|v| v.rsplit(',').next()) {
+            Some(ip) => format!("funnel {}", ip.trim()),
+            None => "funnel".into(),
+        },
+        _ => "?".into(),
+    }
+}
+
+/// Tipos em que a API Subsonic manda erro: XML, JSON e o JSONP (`f=jsonp`
+/// sai como `application/javascript`; fora da lista, bastava pedir jsonp para
+/// chutar senhas sem contar).
+fn subsonic_body(ctype: &str) -> bool {
+    ctype.contains("xml") || ctype.contains("json") || ctype.contains("javascript")
+}
+
+/// Resposta Subsonic de "usuário ou senha errados" (código 40), em XML ou JSON.
+fn wrong_password(head: &[u8]) -> bool {
+    let s = String::from_utf8_lossy(head);
+    s.contains("failed") && (s.contains(r#"code="40""#) || s.contains(r#""code":40"#))
 }
 
 fn detour(get: bool, header: impl Fn(&str) -> Option<String>, raw: &str, music: &str) -> Option<String> {
@@ -440,6 +524,52 @@ mod tests {
         // Já veio pela Cloudflare (sem a marca do Funnel): não volta em círculo.
         assert!(ask(true, &[host, ("Sec-Fetch-Mode", "navigate")]).is_none());
         assert!(ask(true, &[funnel, ("Host", "rapido.trycloudflare.com"), ("Sec-Fetch-Mode", "navigate")]).is_none());
+    }
+
+    #[test]
+    fn a_wrong_password_is_seen_in_xml_and_json() {
+        let xml = br#"<?xml version="1.0" encoding="UTF-8"?><subsonic-response xmlns="http://subsonic.org/restapi" status="failed" version="1.16.1"><error code="40" message="Wrong username or password"></error></subsonic-response>"#;
+        let json = br#"{"subsonic-response":{"status":"failed","version":"1.16.1","type":"navidrome","error":{"code":40,"message":"Wrong username or password"}}}"#;
+        assert!(wrong_password(xml));
+        assert!(wrong_password(json));
+        // f=jsonp: o Navidrome 0.63 responde `application/javascript`.
+        let jsonp = br#"cb({"subsonic-response":{"status":"failed","version":"1.16.1","type":"navidrome","error":{"code":40,"message":"Wrong username or password"}}})"#;
+        assert!(subsonic_body("application/javascript") && wrong_password(jsonp));
+        assert!(subsonic_body("application/xml") && subsonic_body("application/json; charset=utf-8"));
+        assert!(!subsonic_body("audio/mpeg") && !subsonic_body("image/jpeg"));
+        // Outro erro, resposta boa e um título com o texto escapado não contam.
+        assert!(!wrong_password(br#"{"subsonic-response":{"status":"failed","error":{"code":70}}}"#));
+        assert!(!wrong_password(br#"{"subsonic-response":{"status":"ok","song":{"title":"failed \"code\":40"}}}"#));
+    }
+
+    #[test]
+    fn the_client_comes_only_from_headers_nobody_can_forge() {
+        let key = |hs: &[(&str, &str)]| client_key(|n: &str| hs.iter().find(|(k, _)| k.eq_ignore_ascii_case(n)).map(|(_, v)| v.to_string()));
+        assert_eq!(key(&[("CF-Connecting-IP", "203.0.113.7")]), "203.0.113.7");
+        assert_eq!(key(&[("Tailscale-Funnel-Request", "?1"), ("X-Forwarded-For", "6.6.6.6, 198.51.100.2")]), "funnel 198.51.100.2");
+        assert_eq!(key(&[("Tailscale-Funnel-Request", "?1")]), "funnel");
+        // Pelo Funnel, inventar um CF-Connecting-IP novo a cada tentativa não
+        // abre balde novo; pela Cloudflare, fingir ser do Funnel também não.
+        assert_eq!(key(&[("Tailscale-Funnel-Request", "?1"), ("CF-Connecting-IP", "1.2.3.4")]), "?");
+        assert_eq!(key(&[]), "?");
+    }
+
+    #[test]
+    fn ten_wrong_passwords_close_the_door_and_a_burst_pays_for_all() {
+        let f = Failures::default();
+        for _ in 0..10 {
+            assert!(!f.blocked("a"));
+            f.add("a");
+        }
+        assert!(!f.blocked("a"), "10 erros ainda passam");
+        f.add("a");
+        assert!(f.blocked("a"));
+        assert!(!f.blocked("b"), "um cliente não tranca o outro");
+        for _ in 0..500 {
+            f.add("c");
+        }
+        let until = *f.0.lock().get("c").unwrap();
+        assert!(until.saturating_duration_since(Instant::now()) > Duration::from_secs(4 * 3600));
     }
 
     #[test]

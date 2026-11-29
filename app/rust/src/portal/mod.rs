@@ -160,7 +160,19 @@ fn check_url(url: &str) -> Result<(), NoticeError> {
 
 fn host_ok(rest: &str) -> Result<&str, NoticeError> {
     let host = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let host = host.rsplit_once(':').map(|(h, _)| h).unwrap_or(host);
+    // Usuário embutido antes de tirar a porta: em `casa:80@fora.com` o
+    // "@fora.com" saía junto com a "porta" e o endereço de fora passava por de casa.
+    if host.contains('@') {
+        return Err(NoticeError::BadAddress("sem servidor, ou com usuário embutido"));
+    }
+    // IPv6 vem entre colchetes (`[fd00::1]:4533`): o ":" da porta é o depois do "]".
+    let host = match host.strip_prefix('[') {
+        Some(v6) => match v6.split_once(']') {
+            Some((h, porta)) if porta.is_empty() || porta.starts_with(':') => h,
+            _ => "",
+        },
+        None => host.rsplit_once(':').map(|(h, _)| h).unwrap_or(host),
+    };
     if host.is_empty() || host.contains('@') {
         return Err(NoticeError::BadAddress("sem servidor, ou com usuário embutido"));
     }
@@ -321,9 +333,16 @@ mod tests {
             ("http://192.168.1.10:4533", true),
             ("http://100.64.180.93:4533", true),
             ("http://localhost:4533", true),
+            ("http://[fd00::1]:4533", true),
+            ("http://[::1]", true),
+            ("http://[2001:db8::1]:4533", false),
+            ("https://user@[fd00::1]", false),
+            ("http://[fd00::1]fora.com", false),
             ("http://servidor-de-fora.com", false),
             ("ftp://um.com", false),
             ("https://user@um.com", false),
+            ("https://user:pw@um.com", false),
+            ("http://192.168.1.10:80@fora.example/", false),
         ] {
             let n = s.announce("Casa", url, None, 1000);
             assert_eq!(verify(&raw(&n), None, 1000).is_ok(), ok, "{url}");

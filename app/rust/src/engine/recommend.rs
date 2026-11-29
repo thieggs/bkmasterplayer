@@ -353,6 +353,12 @@ impl Recommender {
         let mut at = if v3 { 36 } else { 32 };
         let vocab_len = u32le(&raw[at..]) as usize;
         at += 4;
+        let rec_len = 4 + 4 + 2 + 1 + 1 + OTHER_DIMS + style_dims + (audio_dims + lyrics_dims) * 4 + clap_dims;
+        // Contagens do cabeçalho contra o tamanho do arquivo antes de reservar
+        // memória: 0xFFFFFFFF pedia ~283 GB e o app morria ao abrir, sem volta.
+        if vocab_len > raw.len() - at || ids_count > raw.len() / (id_len + 4) || vecs_count > raw.len() / rec_len {
+            bail!("cabeçalho do arquivo de vetores não bate com o tamanho");
+        }
         let styles: Vec<String> =
             String::from_utf8_lossy(&raw[at..at + vocab_len]).lines().map(str::to_string).collect();
         at += vocab_len;
@@ -374,7 +380,6 @@ impl Recommender {
             }
         }
 
-        let rec_len = 4 + 4 + 2 + 1 + 1 + OTHER_DIMS + style_dims + (audio_dims + lyrics_dims) * 4 + clap_dims;
         let mut tracks = Vec::with_capacity(vecs_count);
         for _ in 0..vecs_count {
             if at + rec_len > raw.len() {
@@ -908,6 +913,13 @@ mod tests {
             assert!(r.knows("a") && r.knows("b"));
             assert_eq!(r.tracks[1].clap.len(), clap, "v3 = {v3}");
             assert_eq!(r.similar("a", Style::Genre, 5, None).len(), 1);
+            // Cabeçalho mentindo o tamanho: erro, não pedido de 283 GB que derruba o processo.
+            for campo in [8usize, 12, if v3 { 36 } else { 32 }] {
+                let mut ruim = f.clone();
+                ruim[campo..campo + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+                std::fs::write(&p, &ruim).unwrap();
+                assert!(Recommender::load(&p).is_err(), "campo {campo}, v3 = {v3}");
+            }
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

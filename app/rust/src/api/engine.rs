@@ -597,9 +597,10 @@ pub fn player_download_full_model() -> Result<String> {
     }
     file.flush()?;
     let got: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    if !expected.is_empty() && got != expected {
+    // Sem hash válido `expected` fica vazio e nunca bate: o modelo não entra sem conferência.
+    if got != expected {
         let _ = std::fs::remove_file(&part);
-        return Err(anyhow!("download corrompido (checksum não confere)"));
+        return Err(anyhow!("download corrompido ou checksum ausente (não confere)"));
     }
     std::fs::rename(&part, dir.join(BeatModel::Full.file_name()))?;
     MODEL_PROGRESS.store(1000, std::sync::atomic::Ordering::Relaxed);

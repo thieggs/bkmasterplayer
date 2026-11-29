@@ -274,8 +274,6 @@ impl App {
 
     // ---------- players ----------
 
-    /// Login de player (u/t/s da API Subsonic), conferido no Navidrome e
-    /// lembrado por 10 min (errado: por 30 s).
     fn vectors_path(&self) -> std::path::PathBuf {
         self.store.dir().join("vetores.bkvec")
     }
@@ -317,6 +315,8 @@ impl App {
         }
     }
 
+    /// Login de player (u/t/s da API Subsonic), conferido no Navidrome e
+    /// lembrado por 10 min (errado: por 30 s).
     fn player_ok(&self, req: &Request, q: &HashMap<String, String>) -> bool {
         let key = match (q.get("u"), q.get("t"), q.get("s"), q.get("apiKey")) {
             (Some(u), Some(t), Some(s), _) => (u.clone(), t.clone(), s.clone()),
@@ -328,7 +328,9 @@ impl App {
                 return *ok;
             }
         }
-        let ip = req.remote_addr().map(|a| a.ip());
+        // Do portal tudo chega como 127.0.0.1: contar ali deixaria um
+        // estranho trancar todos os players de fora. Quem conta esses é o portal.
+        let ip = req.remote_addr().map(|a| a.ip()).filter(|ip| !ip.is_loopback());
         if let Some(ip) = ip {
             let mut f = self.player_failures.lock();
             f.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(300));

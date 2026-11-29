@@ -54,10 +54,6 @@ impl RangeSet {
     pub fn covered(&self) -> u64 {
         self.ranges.iter().map(|r| r.1 - r.0).sum()
     }
-
-    pub fn is_complete(&self, total: u64) -> bool {
-        total == 0 || (self.ranges.len() == 1 && self.ranges[0].0 == 0 && self.ranges[0].1 >= total)
-    }
 }
 
 #[cfg(test)]
@@ -74,8 +70,6 @@ mod tests {
         r.insert(0, 5);
         r.insert(4, 11);
         assert_eq!(r.ranges, vec![(0, 40)]);
-        assert!(r.is_complete(40));
-        assert!(!r.is_complete(41));
     }
 
     #[test]

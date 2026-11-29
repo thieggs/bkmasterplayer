@@ -139,13 +139,20 @@ pub fn to_stereo(input: &[f32], channels: usize, out: &mut Vec<f32>) {
         }
         2 => out.extend_from_slice(input),
         n => {
-            // Downmix simples: L/R + central e surrounds atenuados.
+            // Downmix simples: L/R + central e surrounds atenuados. Sem clamp: o
+            // soft_clip do mixer limita a saída (EQ/stretch/cpal aguentam > 1.0).
+            // n == 4 fica como está: é ambíguo (quad FL FR RL RR x DSF FL FR C LFE).
             out.reserve(input.len() / n * 2);
             for f in input.chunks_exact(n) {
                 let c = if n >= 3 { f[2] * 0.707 } else { 0.0 };
-                let (sl, sr) = if n >= 6 { (f[4] * 0.5, f[5] * 0.5) } else { (0.0, 0.0) };
-                out.push((f[0] + c + sl).clamp(-1.0, 1.0));
-                out.push((f[1] + c + sr).clamp(-1.0, 1.0));
+                // 5.0 (FL FR FC RL RR) traz os surrounds em 3/4; 5.1+ em 4/5.
+                let (sl, sr) = match n {
+                    5 => (f[3] * 0.5, f[4] * 0.5),
+                    n if n >= 6 => (f[4] * 0.5, f[5] * 0.5),
+                    _ => (0.0, 0.0),
+                };
+                out.push(f[0] + c + sl);
+                out.push(f[1] + c + sr);
             }
         }
     }
@@ -176,5 +183,14 @@ mod tests {
         r.process(&input, &mut out).unwrap();
         r.flush(&mut out).unwrap();
         assert_eq!(out, input);
+    }
+
+    #[test]
+    fn downmix_5_keeps_rears_and_does_not_clamp() {
+        let mut out = Vec::new();
+        to_stereo(&[0.0, 0.0, 0.0, 0.4, 0.8], 5, &mut out);
+        assert_eq!(out, vec![0.2, 0.4]);
+        to_stereo(&[0.8, 0.8, 0.8, 0.0, 0.8, 0.8], 6, &mut out);
+        assert!(out[0] > 1.0 && out[1] > 1.0);
     }
 }

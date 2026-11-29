@@ -121,6 +121,8 @@ impl Navidrome {
         let agent = ureq::Agent::config_builder()
             .timeout_connect(Some(Duration::from_secs(10)))
             .timeout_recv_response(Some(Duration::from_secs(60)))
+            // Um download de música inteira cabe em 30 min; conexão morta não pode travar um slot para sempre.
+            .timeout_recv_body(Some(Duration::from_secs(1800)))
             .http_status_as_error(false)
             .user_agent(concat!("BKmasterplayer-analyzer/", env!("CARGO_PKG_VERSION")))
             .build()

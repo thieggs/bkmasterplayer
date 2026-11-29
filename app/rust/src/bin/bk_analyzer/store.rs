@@ -814,13 +814,16 @@ impl Store {
             };
             (songs, sessions)
         };
-        if let Some(b) = songs {
-            write_atomic(&self.dir.join("songs.json"), &b, false)?;
+        let songs_err = songs.and_then(|b| write_atomic(&self.dir.join("songs.json"), &b, false).err());
+        let sessions_err = sessions.and_then(|b| write_atomic(&self.dir.join("sessions.json"), &b, true).err());
+        // Falhou (disco cheio): continua pendente, senão a gravação da saída
+        // acharia que não há nada a gravar e o trabalho se perderia.
+        if songs_err.is_some() || sessions_err.is_some() {
+            let mut g = self.inner.lock();
+            g.dirty |= songs_err.is_some();
+            g.sessions_dirty |= sessions_err.is_some();
         }
-        if let Some(b) = sessions {
-            write_atomic(&self.dir.join("sessions.json"), &b, true)?;
-        }
-        Ok(())
+        songs_err.or(sessions_err).map_or(Ok(()), Err)
     }
 }
 
@@ -876,5 +879,66 @@ fn short_error(e: &str) -> String {
     } else {
         let root = e.rsplit(": ").next().unwrap_or(e);
         root.chars().take(100).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn musica(id: &str) -> RemoteSong {
+        RemoteSong { id: id.into(), title: id.into(), artist: "x".into(), album: "y".into(), duration: 100, suffix: "flac".into(), size: 1, plays: 0, starred: false }
+    }
+
+    fn worker(nome: &str) -> WorkerInfo {
+        WorkerInfo {
+            name: nome.into(),
+            model: String::new(),
+            cpu: String::new(),
+            jobs: 1,
+            slots: 1,
+            last_seen: 0,
+            done: 0,
+            failed: 0,
+            secs_total: 0.0,
+            paused: None,
+            session: nome.into(),
+        }
+    }
+
+    #[test]
+    fn fila_nao_repete_musica_e_desiste_apos_lease_vencido() {
+        let dir = std::env::temp_dir().join(format!("bk_store_test_{}_{}", std::process::id(), random_hex(4)));
+        let store = Store::open(&dir).unwrap();
+        store.sync(vec![musica("a"), musica("b")]);
+
+        // Dois trabalhadores nunca pegam a mesma música.
+        let (a, b) = (store.claim("w1", worker("w1")).unwrap(), store.claim("w2", worker("w2")).unwrap());
+        assert_ne!(a.id, b.id);
+        assert!(store.claim("w3", worker("w3")).is_err(), "só havia duas músicas");
+
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // Com uma música só, o lease vence MAX_ATTEMPTS vezes: falha e não volta mais.
+        let store = Store::open(&dir).unwrap();
+        store.sync(vec![musica("a")]);
+        let falha = store.claim("w1", worker("w1")).unwrap().id;
+        for _ in 0..MAX_ATTEMPTS {
+            {
+                let mut g = store.inner.lock();
+                let velho = Instant::now().checked_sub(LEASE + Duration::from_secs(1)).unwrap();
+                g.leases.get_mut(&falha).unwrap().beat = velho;
+            }
+            // A música vencida expira e, se ainda pendente, volta ao w1 (novo lease).
+            let _ = store.claim("w1", worker("w1"));
+        }
+        {
+            let g = store.inner.lock();
+            assert_eq!(g.songs[&falha].state, State::Failed);
+            assert_eq!(g.songs[&falha].attempts, MAX_ATTEMPTS);
+        }
+        assert!(store.claim("w2", worker("w2")).is_err(), "música falha não pode ser entregue de novo");
+        // (c) finish com Outcome::Ok não foi testado: TrackAnalysis não tem Default e é pesado de montar.
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

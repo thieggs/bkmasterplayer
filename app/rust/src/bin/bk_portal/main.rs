@@ -14,6 +14,7 @@
 //! Cada um faz o que faz bem.
 
 use std::collections::HashMap;
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -72,10 +73,25 @@ fn signer(dir: &PathBuf) -> Result<Signer> {
         bail!("a chave em {} está ilegível; apague o arquivo para criar outra (os aparelhos vão precisar aceitar a nova)", path.display());
     }
     let k = Signer::generate().context("sorteando a chave")?;
-    std::fs::write(&path, k.secret_hex()).with_context(|| format!("gravando {}", path.display()))?;
+    create_private(&path)
+        .and_then(|mut f| f.write_all(k.secret_hex().as_bytes()))
+        .with_context(|| format!("gravando {}", path.display()))?;
+    // Um arquivo que já existia mantém o modo antigo: o chmod cobre esse caso.
     restrict(&path)?;
     eprintln!("chave nova criada em {}", path.display());
     Ok(k)
+}
+
+/// Cria a chave já com 0600, sem a janela em que o umask a deixaria 0644.
+#[cfg(unix)]
+fn create_private(path: &PathBuf) -> std::io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)
+}
+
+#[cfg(not(unix))]
+fn create_private(path: &PathBuf) -> std::io::Result<std::fs::File> {
+    std::fs::File::create(path)
 }
 
 #[cfg(unix)]

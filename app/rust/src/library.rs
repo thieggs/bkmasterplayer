@@ -19,6 +19,7 @@ use symphonia::core::meta::{MetadataOptions, MetadataReader, MetadataRevision, S
 use symphonia::default::meta::{ApeReader, Id3v1Reader, Id3v2Reader};
 
 use crate::engine::decoder::Decoder;
+use crate::stream::fnv1a64;
 
 /// Extensões que o motor sabe tocar em qualquer aparelho.
 const AUDIO_EXT: &[&str] = &[
@@ -113,15 +114,6 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
             out.push(p);
         }
     }
-}
-
-fn fnv1a64(s: &str) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in s.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    h
 }
 
 /// Capa da pasta (cover.jpg, folder.png...), se houver.
@@ -263,11 +255,16 @@ fn read_track(path: &Path, size: i64, mtime: i64, dir_cover: Option<String>, cov
             path.parent().map(|d| d.to_string_lossy()).unwrap_or_default(),
             t.album.as_deref().unwrap_or(&t.title)
         );
-        let out = covers.join(format!("{:016x}.{ext}", fnv1a64(&key)));
+        let h = format!("{:016x}", fnv1a64(&key));
+        let out = covers.join(format!("{h}.{ext}"));
         if !out.exists() {
-            let tmp = out.with_extension("tmp");
+            // Uma temporária por thread: as faixas do álbum correm em paralelo.
+            let tmp = covers.join(format!("{h}.{:?}.tmp", std::thread::current().id()));
             fs::write(&tmp, &data).ok()?;
-            fs::rename(&tmp, &out).ok()?;
+            // Se outra thread já gravou a mesma capa, o resultado é o mesmo.
+            fs::rename(&tmp, &out)
+                .or_else(|e| if out.exists() { let _ = fs::remove_file(&tmp); Ok(()) } else { Err(e) })
+                .ok()?;
         }
         Some(out.to_string_lossy().into_owned())
     });

@@ -144,10 +144,6 @@ impl DownloadManager {
         }
     }
 
-    pub fn is_pinned(&self, key: &str) -> bool {
-        self.pinned.lock().contains(key)
-    }
-
     pub fn set_offline_parallel(&self, n: usize) {
         self.offline.lock().parallel = n.clamp(1, 8);
         self.offline_cond.notify_all();

@@ -578,8 +578,8 @@ pub fn build_analysis(audio: &DecodedAudio, regions: &[BeatRegion]) -> TrackAnal
     let lufs = audio.lufs;
     let peak = audio.mono.iter().fold(0.0f32, |m, s| m.max(s.abs()));
     let (first_sound, last_sound) = sound_bounds(&audio.mono, audio.rate);
-    let bars = bar_starts(&grids, beats_per_bar, duration);
-    let bar_energy = bar_energies(&mid_band(&audio.mono, audio.rate), audio.rate, &bars, duration);
+    let bars = bar_starts(&grids, duration);
+    let bar_energy = bar_energies(&audio.mono, audio.rate, &bars, duration);
     let (intro_end, outro_start) = structure(&bars, &bar_energy);
 
     TrackAnalysis {
@@ -1045,14 +1045,13 @@ fn region_beats(r: &BeatRegion, odf: &OnsetEnvelope) -> Vec<f64> {
 
 /// Inícios de compasso na faixa toda, usando a grade de cada região (e
 /// interpolando entre elas, onde a rede não rodou).
-fn bar_starts(grids: &[BeatGrid], bpb: u32, duration: f64) -> Vec<f64> {
+fn bar_starts(grids: &[BeatGrid], duration: f64) -> Vec<f64> {
     let Some(g0) = grids.first() else { return Vec::new() };
     let mut bars = Vec::new();
     let mut t = g0.bar_at_or_after(0.0);
     if t - g0.bar_seconds() >= -0.05 {
         t -= g0.bar_seconds();
     }
-    let _ = bpb;
     while t < duration {
         if t >= -0.05 {
             bars.push(t.max(0.0));
@@ -1067,13 +1066,6 @@ fn bar_starts(grids: &[BeatGrid], bpb: u32, duration: f64) -> Vec<f64> {
         t = if g.start > t || next > g.end { g.nearest_bar(next).max(t + g.bar_seconds() * 0.5) } else { next };
     }
     bars
-}
-
-/// Banda média (200 Hz–2 kHz) com dois biquads (RBJ).
-fn mid_band(mono: &[f32], rate: u32) -> Vec<f32> {
-    let mut hp = Biquad::highpass(200.0, rate as f32);
-    let mut lp = Biquad::lowpass(2000.0, rate as f32);
-    mono.iter().map(|x| lp.run(hp.run(*x))).collect()
 }
 
 struct Biquad {
@@ -1235,7 +1227,12 @@ fn sound_bounds(mono: &[f32], rate: u32) -> (f64, f64) {
     (first as f64 * win as f64 / rate as f64, ((last + 1) * win) as f64 / rate as f64)
 }
 
+/// Energia por compasso na banda média (200 Hz–2 kHz, dois biquads RBJ), filtrando
+/// em fluxo para não copiar a faixa inteira.
 fn bar_energies(mono: &[f32], rate: u32, bars: &[f64], duration: f64) -> Vec<f32> {
+    let mut hp = Biquad::highpass(200.0, rate as f32);
+    let mut lp = Biquad::lowpass(2000.0, rate as f32);
+    let mut pos = 0; // amostras já passadas pelo filtro
     let mut out = Vec::with_capacity(bars.len());
     for (i, &start) in bars.iter().enumerate() {
         let end = bars.get(i + 1).copied().unwrap_or(duration.min(start + 4.0));
@@ -1245,7 +1242,12 @@ fn bar_energies(mono: &[f32], rate: u32, bars: &[f64], duration: f64) -> Vec<f32
             out.push(-100.0);
             continue;
         }
-        let e = mono[a..b].iter().map(|s| (*s as f64) * (*s as f64)).sum::<f64>() / (b - a) as f64;
+        // Mantém o estado do filtro como se rodasse desde a amostra 0.
+        for x in &mono[pos.min(a)..a] {
+            lp.run(hp.run(*x));
+        }
+        let e = mono[a..b].iter().map(|x| { let y = lp.run(hp.run(*x)) as f64; y * y }).sum::<f64>() / (b - a) as f64;
+        pos = b;
         out.push((10.0 * e.max(1e-12).log10()) as f32);
     }
     out
@@ -1282,11 +1284,6 @@ fn structure(downbeats: &[f64], energy: &[f32]) -> (Option<f64>, Option<f64>) {
         downbeats[snapped.min(n - 1)]
     });
     (intro_end, outro_start)
-}
-
-/// Caminho dos modelos a partir de uma pasta (usado pelo motor e testes).
-pub fn default_model_dir(base: &Path) -> PathBuf {
-    base.join("models")
 }
 
 #[cfg(test)]
@@ -1361,5 +1358,30 @@ mod tests {
         let (bpm, conf) = estimate_bpm(&beats);
         assert_eq!(bpm, Some(120.0));
         assert!(conf > 0.99);
+    }
+
+    #[test]
+    fn bar_energies_stream_matches_full_filter() {
+        let rate = 44100u32;
+        let mut seed = 12345u32;
+        let mono: Vec<f32> = (0..rate as usize * 6)
+            .map(|i| {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                let kick = if i % 22050 < 800 { (i as f32 * 0.02).sin() } else { 0.0 };
+                (seed >> 8) as f32 / 8388608.0 - 1.0 + kick
+            })
+            .collect();
+        // Referência: filtra tudo de uma vez (como era antes).
+        let mut hp = Biquad::highpass(200.0, rate as f32);
+        let mut lp = Biquad::lowpass(2000.0, rate as f32);
+        let full: Vec<f32> = mono.iter().map(|x| lp.run(hp.run(*x))).collect();
+        let bars = [0.7, 1.2, 2.2, 3.3, 5.0];
+        let got = bar_energies(&mono, rate, &bars, 6.0);
+        for (i, &start) in bars.iter().enumerate() {
+            let end = bars.get(i + 1).copied().unwrap_or(6.0f64.min(start + 4.0));
+            let (a, b) = ((start * rate as f64) as usize, ((end * rate as f64) as usize).min(mono.len()));
+            let e = full[a..b].iter().map(|s| (*s as f64) * (*s as f64)).sum::<f64>() / (b - a) as f64;
+            assert_eq!(got[i], (10.0 * e.max(1e-12).log10()) as f32);
+        }
     }
 }
