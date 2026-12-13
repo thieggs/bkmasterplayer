@@ -3,6 +3,20 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.10
+
+### Tela com knob: animação na música sem letra
+
+- **Sem letra** (novo ajuste da tela, em Configurações > Tela com knob): no
+  lugar do aviso de música sem letra (ou com letra sem sincronia), a tela
+  mostra barras de som ou um golfinho pulando nas ondas. O editor da tela no
+  app mostra também.
+- **As barras seguem o som de verdade:** o app mede o que está tocando nele e
+  manda para a tela enquanto ela mostra as barras. Com a música tocando em
+  outro aparelho, as barras só acompanham a música.
+- Precisa do firmware novo da tela. Na tela pela USB, atualize a ponte
+  (`bash pc/instalar.sh`, do projeto da tela).
+
 ## v1.8.9
 
 ### Tela com knob: menu rápido e toca-discos
