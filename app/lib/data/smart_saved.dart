@@ -435,17 +435,7 @@ class SavedSmartNotifier extends Notifier<List<SavedSmart>> {
         if (e.code != 70) rethrow; // 70 = não existe mais: cria outra
       }
     }
-    final pl = await p.createPlaylist(s.remoteName, songIds: s.remoteSongs);
-    try {
-      await p.updatePlaylist(pl.id, comment: s.remoteComment);
-    } catch (_) {
-      // Sem a marca, a próxima volta criaria outra: some com esta (se der).
-      try {
-        await p.deletePlaylist(pl.id);
-      } catch (_) {}
-      rethrow;
-    }
-    return pl.id;
+    return createMarkedPlaylist(p, s.remoteName, s.remoteSongs, s.remoteComment);
   }
 
   Future<void> _syncNow(MusicProvider p) async {
@@ -457,8 +447,7 @@ class SavedSmartNotifier extends Notifier<List<SavedSmart>> {
       // A mais nova primeiro: se o mesmo salvo estiver em duas, fica ela.
       final remotas = [
         for (final pl in await p.playlists())
-          // Sem diferença de maiúsculas: o login aceita "Thieggs" e o servidor guarda "thieggs".
-          if (SavedSmart.isRemote(pl) && (pl.owner == null || user == null || pl.owner!.toLowerCase() == user.toLowerCase())) pl,
+          if (SavedSmart.isRemote(pl) && ownPlaylist(pl, user)) pl,
       ]..sort((a, b) => _ms(b.changed).compareTo(_ms(a.changed)));
       final porRemota = {for (final s in state) if (s.remote != null) s.remote!: s};
       final out = <SavedSmart>[];
@@ -494,3 +483,24 @@ class SavedSmartNotifier extends Notifier<List<SavedSmart>> {
 }
 
 final savedSmartProvider = NotifierProvider<SavedSmartNotifier, List<SavedSmart>>(SavedSmartNotifier.new);
+
+/// A playlist [pl] é da pessoa logada (a de outra, pública, não entra).
+/// Sem diferença de maiúsculas: o login aceita "Thieggs" e o servidor guarda "thieggs".
+bool ownPlaylist(Playlist pl, String? user) =>
+    pl.owner == null || user == null || pl.owner!.toLowerCase() == user.toLowerCase();
+
+/// Cria uma playlist do app no servidor, com [comment] (a marca pela qual o
+/// app a reconhece). Devolve o id.
+Future<String> createMarkedPlaylist(MusicProvider p, String name, List<String> songIds, String comment) async {
+  final pl = await p.createPlaylist(name, songIds: songIds);
+  try {
+    await p.updatePlaylist(pl.id, comment: comment);
+  } catch (_) {
+    // Sem a marca, a próxima volta criaria outra: some com esta (se der).
+    try {
+      await p.deletePlaylist(pl.id);
+    } catch (_) {}
+    rethrow;
+  }
+  return pl.id;
+}

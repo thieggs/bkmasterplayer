@@ -84,7 +84,7 @@ abstract class MusicProvider {
 
   /// Fila salva no servidor (continuar em outro aparelho).
   Future<void> savePlayQueue(List<String> songIds, {String? current, Duration position = Duration.zero});
-  Future<({List<Song> songs, String? current, Duration position})?> playQueue();
+  Future<({List<Song> songs, String? current, Duration position, DateTime? changed})?> playQueue();
 
   Uri streamUri(Song song, {String? format, int? maxBitRate});
   String streamCacheKey(Song song, {String? format, int? maxBitRate});

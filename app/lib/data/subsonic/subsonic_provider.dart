@@ -327,7 +327,7 @@ class SubsonicProvider implements MusicProvider {
       });
 
   @override
-  Future<({List<Song> songs, String? current, Duration position})?> playQueue() async {
+  Future<({List<Song> songs, String? current, Duration position, DateTime? changed})?> playQueue() async {
     try {
       final body = await client.get('getPlayQueue');
       final q = body['playQueue'];
@@ -338,6 +338,7 @@ class SubsonicProvider implements MusicProvider {
         songs: songs,
         current: q['current']?.toString(),
         position: Duration(milliseconds: (q['position'] as num?)?.toInt() ?? 0),
+        changed: DateTime.tryParse(q['changed']?.toString() ?? ''),
       );
     } on SubsonicException {
       return null;

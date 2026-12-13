@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:crypto/crypto.dart';
 
+import '../data/smart_marks.dart';
 import '../data/smart_saved.dart';
 import '../domain/models.dart';
 import '../domain/music_provider.dart';
@@ -140,7 +141,7 @@ class AutoBrowser {
       case 'tab:playlists':
         return [
           for (final pl in await p.playlists())
-            if (!SavedSmart.isRemote(pl))
+            if (!SavedSmart.isRemote(pl) && !SmartMarks.isRemote(pl))
               _folder('playlist:${pl.id}', pl.name,
                   subtitle: _t('${pl.songCount} músicas', '${pl.songCount} songs'), art: art(pl.coverArt)),
         ];

@@ -703,7 +703,7 @@ class LocalProvider implements MusicProvider {
   Future<void> savePlayQueue(List<String> songIds, {String? current, Duration position = Duration.zero}) async {}
 
   @override
-  Future<({List<Song> songs, String? current, Duration position})?> playQueue() async => null;
+  Future<({List<Song> songs, String? current, Duration position, DateTime? changed})?> playQueue() async => null;
 
   @override
   Uri streamUri(Song song, {String? format, int? maxBitRate}) => Uri.file(song.path ?? '');

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:player_musica/core/providers.dart';
 import 'package:player_musica/data/accounts.dart';
+import 'package:player_musica/data/smart_marks.dart';
 import 'package:player_musica/data/smart_saved.dart';
 import 'package:player_musica/data/subsonic/subsonic_client.dart';
 import 'package:player_musica/domain/models.dart';
@@ -151,6 +152,22 @@ Future<(ProviderContainer, SavedSmartNotifier)> _aparelho(_Servidor servidor, {_
   await n.sync(force: true);
   return (c, n);
 }
+
+/// As marcas "+" e "−" de um aparelho logado na conta, já sincronizadas.
+Future<(ProviderContainer, SmartMarksNotifier)> _marcas(_Servidor servidor, {_Prefs? prefs}) async {
+  final c = ProviderContainer(overrides: [
+    prefsProvider.overrideWithValue(prefs ?? _Prefs()),
+    sessionProvider.overrideWith(() => _Sessao(servidor)),
+  ]);
+  addTearDown(c.dispose);
+  await c.read(sessionProvider.future);
+  c.listen(smartMarksProvider, (_, _) {});
+  final n = c.read(smartMarksProvider.notifier);
+  await n.sync(force: true);
+  return (c, n);
+}
+
+List<String> _ids(List<Song> l) => [for (final s in l) s.id];
 
 SavedSmart _samba({String name = 'Samba de domingo', DateTime? saved}) => SavedSmart(
       id: 'smart-1',
@@ -311,5 +328,90 @@ void main() {
     c.listen(playlistsProvider, (_, _) {});
     final lista = await c.read(playlistsProvider.future);
     expect(lista.map((p) => p.name), ['Festa']);
+  });
+
+  group('marcas "+" e "−" (29/11/2026)', () {
+    List<String>? remota(_Servidor srv, String kind) => [
+          for (final p in srv.pls.values)
+            if (p.comment?.endsWith('${SmartMarks.marker}$kind') ?? false) p.songs,
+        ].singleOrNull;
+
+    test('marcada num aparelho vale no outro, com a música completa', () async {
+      final srv = _Servidor();
+      final (_, a) = await _marcas(srv);
+      a.more(_s('a'));
+      a.never(_s('p'));
+      await a.sync(force: true);
+      expect(remota(srv, 'more'), ['a']);
+      expect(remota(srv, 'never'), ['p']);
+
+      final (c, b) = await _marcas(srv);
+      expect(_ids(b.state.more), ['a']);
+      expect(_ids(b.state.never), ['p']);
+      expect(b.state.never.single.title, 'Música p');
+
+      c.listen(playlistsProvider, (_, _) {});
+      expect(await c.read(playlistsProvider.future), isEmpty, reason: 'a aba Playlists não mostra as das marcas');
+    });
+
+    test('tirar num aparelho tira no outro; sem nenhuma, a playlist sai', () async {
+      final srv = _Servidor();
+      final (_, a) = await _marcas(srv);
+      a.never(_s('p'));
+      a.more(_s('a'));
+      await a.sync(force: true);
+      final (_, b) = await _marcas(srv);
+
+      b.unmark('p');
+      await b.sync(force: true);
+      expect(remota(srv, 'never'), isNull, reason: 'lista vazia não esvazia a playlist no Navidrome: ela é apagada');
+      await a.sync(force: true);
+      expect(a.state.never, isEmpty);
+      expect(_ids(a.state.more), ['a']);
+
+      // Trocar de "+" para "−" também acompanha.
+      a.never(_s('a'));
+      await a.sync(force: true);
+      await b.sync(force: true);
+      expect(b.state.more, isEmpty);
+      expect(_ids(b.state.never), ['a']);
+    });
+
+    test('marcas feitas nos dois aparelhos (uma sem rede) se juntam', () async {
+      final srv = _Servidor();
+      final (_, a) = await _marcas(srv);
+      a.more(_s('a'));
+      await a.sync(force: true);
+      final (_, b) = await _marcas(srv);
+
+      srv.offline = true;
+      a.never(_s('c'));
+      await a.sync(force: true);
+      srv.offline = false;
+      b.more(_s('d'));
+      await b.sync(force: true);
+
+      await a.sync(force: true);
+      expect(_ids(a.state.more), ['d', 'a']);
+      expect(_ids(a.state.never), ['c']);
+      await b.sync(force: true);
+      expect(_ids(b.state.never), ['c']);
+      expect(_ids(b.state.more), ['d', 'a']);
+    });
+
+    test('as marcas de antes da sincronização sobem sozinhas', () async {
+      final srv = _Servidor();
+      // Como a v1.8.3 deixava: só no aparelho, sem pendências.
+      final prefs = _Prefs()
+        ..m['smartMarks.conta'] = jsonEncode(SmartMarks(more: [_s('a'), _s('b')], never: [_s('p')]).toJson());
+      await _marcas(srv, prefs: prefs);
+      expect(remota(srv, 'more'), ['a', 'b']);
+      expect(remota(srv, 'never'), ['p']);
+      // Um segundo aparelho que já tinha as dele junta com as do primeiro.
+      final outro = _Prefs()..m['smartMarks.conta'] = jsonEncode(SmartMarks(never: [_s('c')]).toJson());
+      final (_, b) = await _marcas(srv, prefs: outro);
+      expect(_ids(b.state.never), ['c', 'p']);
+      expect(_ids(b.state.more), ['a', 'b']);
+    });
   });
 }

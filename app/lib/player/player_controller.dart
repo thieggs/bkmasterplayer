@@ -27,6 +27,15 @@ import '../data/offline_store.dart';
 import '../domain/music_provider.dart';
 import '../src/rust/api/engine.dart' as engine;
 
+/// Ao abrir o app, a fila salva no servidor vale no lugar da daqui se não há
+/// fila aqui ou se veio de outro aparelho depois da última vez que este tocou
+/// ([playedHere]). A daqui sobe uns segundos depois de mudar, então a mesma
+/// música atual ([local] = [server]) é a mesma fila, e fica a daqui, que guarda
+/// também o que o aleatório smart aprendeu e a posição exata.
+@visibleForTesting
+bool useServerQueue({String? local, String? server, DateTime? serverChanged, required DateTime playedHere}) =>
+    local == null || (server != local && serverChanged != null && serverChanged.isAfter(playedHere));
+
 /// Resultado da análise (BPM/tom) de uma entrada da fila.
 class TrackInsight {
   const TrackInsight({this.bpm, this.key, this.camelot, this.reliable = false, this.detail});
@@ -458,12 +467,27 @@ class PlayerController extends Notifier<PlayerState> {
     } catch (e) {
       debugPrint('fila salva ilegível: $e');
     }
-    if ((songs == null || songs.isEmpty) && ref.read(settingsProvider).syncQueue) {
-      final remote = await p.playQueue();
-      if (remote != null) {
+    if (ref.read(settingsProvider).syncQueue) {
+      final local = songs == null || songs.isEmpty ? null : songs[index.clamp(0, songs.length - 1)].id;
+      // Com fila aqui, não segura a abertura do app esperando o servidor.
+      final remote = local == null
+          ? await p.playQueue()
+          : await p.playQueue().timeout(const Duration(seconds: 3), onTimeout: () => null);
+      // A última vez que este aparelho gravou a fila ou a posição.
+      var tocouAqui = DateTime.fromMillisecondsSinceEpoch(0);
+      for (final f in [_queueFile, _positionFile]) {
+        try {
+          final t = await f.lastModified();
+          if (t.isAfter(tocouAqui)) tocouAqui = t;
+        } catch (_) {}
+      }
+      if (remote != null &&
+          useServerQueue(local: local, server: remote.current, serverChanged: remote.changed, playedHere: tocouAqui)) {
         songs = remote.songs;
         index = max(0, remote.songs.indexWhere((s) => s.id == remote.current));
         position = remote.position;
+        radio = dj = false;
+        smart = null;
       }
     }
     if (songs == null || songs.isEmpty || state.queue.isNotEmpty) return;
@@ -658,6 +682,8 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   Future<bool> _beginSmart(SmartSession session, MusicProvider p, {Song? seed}) async {
+    // Traz o "+" e o "−" marcados nos outros aparelhos (valem a partir da 2ª rodada).
+    unawaited(ref.read(smartMarksProvider.notifier).sync());
     _configureSmart(session);
     final first = await session.next(want: _smartSamples, history: [?seed], source: _smartSource(p));
     if (first.isEmpty) return false;
