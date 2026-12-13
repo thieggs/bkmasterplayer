@@ -86,6 +86,9 @@ flutter:
     - assets/fonts/
     # Avisos de licença do motor Rust (dev/gen_licenses.py) e do Android.
     - assets/licenses/
+    # Tela com knob: os pixels das fontes dela (editor) e os arquivos de exemplo.
+    - assets/tela/
+    - assets/tela/exemplos/
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

@@ -11,6 +11,7 @@ import '../domain/models.dart';
 import '../player/player_controller.dart';
 import 'connect_service.dart';
 import 'screen_prefs.dart';
+import 'screen_skin.dart';
 
 /// Tela do carro: um ESP32 com a tela da Ender 3, ligado a este celular por
 /// Bluetooth LE (lado nativo em TelaBluetooth.kt; firmware em
@@ -50,6 +51,7 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
     _sub = _events.listen(_onEvent);
     ref.listen(playerProvider, (_, s) => _push(s));
     ref.listen(settingsProvider.select((s) => s.screenPrefs), (_, _) => _push(ref.read(playerProvider)));
+    ref.listen(settingsProvider.select((s) => screenSkinMessage(activeScreenSkin(s))), (_, _) => _sendSkin());
     unawaited(_call<void>('connect', addr));
     return CarScreenStatus.waiting;
   }
@@ -73,6 +75,7 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
         _batteryTimer = Timer.periodic(const Duration(minutes: 1), (_) => _readBattery());
         unawaited(_readBattery());
         _push(ref.read(playerProvider));
+        _sendSkin();
       case 'down':
         state = CarScreenStatus.waiting;
         _batteryTimer?.cancel();
@@ -96,6 +99,7 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
       case 'oi': // a tela ligou sem estado: manda de novo
         _throttle.reset();
         _push(ref.read(playerProvider));
+        _sendSkin();
       case 'toggle':
         p.toggle();
       case 'next':
@@ -117,6 +121,13 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
     final m = liteState(s, song != null && song.id == _lyricsFor ? _lyrics : null, prefs: prefs);
     if (_battery >= 0) m['bat'] = _battery;
     if (_throttle.due(m, DateTime.now())) unawaited(_call<void>('send', jsonEncode(m)));
+  }
+
+  /// O arquivo de personalização (a tela só guarda o atual). Fila própria no lado nativo:
+  /// o próximo estado não o substitui.
+  void _sendSkin() {
+    if (!ref.mounted || state != CarScreenStatus.connected) return;
+    unawaited(_call<void>('skin', screenSkinMessage(activeScreenSkin(ref.read(settingsProvider)))));
   }
 
   /// Letra da música atual, só com a tela ligada.

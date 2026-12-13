@@ -4878,6 +4878,336 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Voltar tudo ao padrão'**
   String get screenDefaults;
+
+  /// No description provided for @screenSkins.
+  ///
+  /// In pt, this message translates to:
+  /// **'Arquivos de personalização'**
+  String get screenSkins;
+
+  /// No description provided for @screenSkinsHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Desenhe o seu relógio e a sua tela de música, com imagens e ajustes prontos. A tela guarda só o arquivo em uso; os outros ficam aqui.'**
+  String get screenSkinsHint;
+
+  /// No description provided for @screenSkinDefault.
+  ///
+  /// In pt, this message translates to:
+  /// **'Padrão'**
+  String get screenSkinDefault;
+
+  /// No description provided for @screenSkinDefaultHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'O desenho de fábrica da tela'**
+  String get screenSkinDefaultHint;
+
+  /// No description provided for @screenSkinUntitled.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem nome'**
+  String get screenSkinUntitled;
+
+  /// No description provided for @screenSkinClock.
+  ///
+  /// In pt, this message translates to:
+  /// **'relógio'**
+  String get screenSkinClock;
+
+  /// No description provided for @screenSkinPlayer.
+  ///
+  /// In pt, this message translates to:
+  /// **'tela de música'**
+  String get screenSkinPlayer;
+
+  /// No description provided for @screenSkinImages.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 imagem} other{{count} imagens}}'**
+  String screenSkinImages(int count);
+
+  /// No description provided for @screenSkinPrefs.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 ajuste} other{{count} ajustes}}'**
+  String screenSkinPrefs(int count);
+
+  /// No description provided for @screenSkinAdd.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar arquivo'**
+  String get screenSkinAdd;
+
+  /// No description provided for @screenSkinPaste.
+  ///
+  /// In pt, this message translates to:
+  /// **'Colar texto copiado'**
+  String get screenSkinPaste;
+
+  /// No description provided for @screenSkinExamples.
+  ///
+  /// In pt, this message translates to:
+  /// **'Exemplos'**
+  String get screenSkinExamples;
+
+  /// No description provided for @screenSkinCreate.
+  ///
+  /// In pt, this message translates to:
+  /// **'Criar no app'**
+  String get screenSkinCreate;
+
+  /// No description provided for @screenSkinSavePrefs.
+  ///
+  /// In pt, this message translates to:
+  /// **'Salvar estes ajustes como arquivo'**
+  String get screenSkinSavePrefs;
+
+  /// No description provided for @screenSkinPrefsName.
+  ///
+  /// In pt, this message translates to:
+  /// **'Meus ajustes'**
+  String get screenSkinPrefsName;
+
+  /// No description provided for @screenSkinNewName.
+  ///
+  /// In pt, this message translates to:
+  /// **'Minha tela'**
+  String get screenSkinNewName;
+
+  /// No description provided for @screenSkinWeb.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editor no navegador'**
+  String get screenSkinWeb;
+
+  /// No description provided for @screenSkinWebHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mais espaço para desenhar, no computador: baixe o arquivo e adicione aqui'**
+  String get screenSkinWebHint;
+
+  /// No description provided for @screenSkinHow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Como fazer o seu'**
+  String get screenSkinHow;
+
+  /// No description provided for @screenSkinHowText.
+  ///
+  /// In pt, this message translates to:
+  /// **'1. Toque em Criar no app, ou use o editor no navegador (mais espaço, no computador).\n2. Monte o relógio e a tela de música com textos, formas, barras, ponteiros, a letra da música e imagens. A prévia mostra exatamente o que a tela vai mostrar.\n3. Nos textos, marcadores viram a hora, a data, a música, o tempo e o volume (a lista aparece no editor).\n4. Toque no arquivo para usar: ele chega na tela na hora. Padrão volta ao desenho de fábrica.\n5. Exporte para guardar ou mandar para alguém; Adicionar arquivo abre o .bktela.json de outra pessoa.'**
+  String get screenSkinHowText;
+
+  /// No description provided for @screenSkinEdit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editar'**
+  String get screenSkinEdit;
+
+  /// No description provided for @screenSkinExport.
+  ///
+  /// In pt, this message translates to:
+  /// **'Exportar'**
+  String get screenSkinExport;
+
+  /// No description provided for @screenSkinDelete.
+  ///
+  /// In pt, this message translates to:
+  /// **'Apagar'**
+  String get screenSkinDelete;
+
+  /// No description provided for @screenSkinDeleteAsk.
+  ///
+  /// In pt, this message translates to:
+  /// **'Apagar \"{name}\"?'**
+  String screenSkinDeleteAsk(String name);
+
+  /// No description provided for @screenSkinAdded.
+  ///
+  /// In pt, this message translates to:
+  /// **'\"{name}\" adicionado'**
+  String screenSkinAdded(String name);
+
+  /// No description provided for @screenSkinErrNotSkin.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não é um arquivo de personalização da tela (.bktela.json)'**
+  String get screenSkinErrNotSkin;
+
+  /// No description provided for @screenSkinErrTooBig.
+  ///
+  /// In pt, this message translates to:
+  /// **'Grande demais para a tela (até 6000 bytes)'**
+  String get screenSkinErrTooBig;
+
+  /// No description provided for @screenSkinErrBadImage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Uma das imagens do arquivo está estragada'**
+  String get screenSkinErrBadImage;
+
+  /// No description provided for @screenSkinUse.
+  ///
+  /// In pt, this message translates to:
+  /// **'Usar na tela'**
+  String get screenSkinUse;
+
+  /// No description provided for @screenSkinName.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nome'**
+  String get screenSkinName;
+
+  /// No description provided for @screenSkinUsesDefault.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esta tela usa o desenho padrão.'**
+  String get screenSkinUsesDefault;
+
+  /// No description provided for @screenSkinMakeOwn.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fazer a minha'**
+  String get screenSkinMakeOwn;
+
+  /// No description provided for @screenSkinBackToDefault.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar ao padrão'**
+  String get screenSkinBackToDefault;
+
+  /// No description provided for @screenSkinAddElement.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar elemento'**
+  String get screenSkinAddElement;
+
+  /// No description provided for @screenSkinElementHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Toque num elemento na prévia para escolher e arraste para mover. Os de baixo na lista ficam por cima.'**
+  String get screenSkinElementHint;
+
+  /// No description provided for @screenSkinTextHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'y é a linha de base das letras. Com largura, o texto alinha dentro dela e rola se não couber.'**
+  String get screenSkinTextHint;
+
+  /// No description provided for @screenSkinTokens.
+  ///
+  /// In pt, this message translates to:
+  /// **'Marcadores do texto'**
+  String get screenSkinTokens;
+
+  /// No description provided for @screenSkinUp.
+  ///
+  /// In pt, this message translates to:
+  /// **'Subir'**
+  String get screenSkinUp;
+
+  /// No description provided for @screenSkinDown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Descer'**
+  String get screenSkinDown;
+
+  /// No description provided for @screenSkinDuplicate.
+  ///
+  /// In pt, this message translates to:
+  /// **'Duplicar'**
+  String get screenSkinDuplicate;
+
+  /// No description provided for @screenSkinImagesTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Imagens'**
+  String get screenSkinImagesTitle;
+
+  /// No description provided for @screenSkinImagesHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Até 4, de até 128×64. O escuro da imagem acende na tela.'**
+  String get screenSkinImagesHint;
+
+  /// No description provided for @screenSkinAddImage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar imagem'**
+  String get screenSkinAddImage;
+
+  /// No description provided for @screenSkinImageN.
+  ///
+  /// In pt, this message translates to:
+  /// **'Imagem {n}'**
+  String screenSkinImageN(int n);
+
+  /// No description provided for @screenSkinImageWidth.
+  ///
+  /// In pt, this message translates to:
+  /// **'Largura'**
+  String get screenSkinImageWidth;
+
+  /// No description provided for @screenSkinThreshold.
+  ///
+  /// In pt, this message translates to:
+  /// **'Claro / escuro'**
+  String get screenSkinThreshold;
+
+  /// No description provided for @screenSkinDither.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pontilhado (fotos)'**
+  String get screenSkinDither;
+
+  /// No description provided for @screenSkinInvert.
+  ///
+  /// In pt, this message translates to:
+  /// **'Inverter'**
+  String get screenSkinInvert;
+
+  /// No description provided for @screenSkinPreset.
+  ///
+  /// In pt, this message translates to:
+  /// **'Predefinição'**
+  String get screenSkinPreset;
+
+  /// No description provided for @screenSkinPresetHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ajustes que o arquivo liga quando você o escolhe; o resto fica como está.'**
+  String get screenSkinPresetHint;
+
+  /// No description provided for @screenSkinNoChange.
+  ///
+  /// In pt, this message translates to:
+  /// **'não muda'**
+  String get screenSkinNoChange;
+
+  /// No description provided for @screenSkinSize.
+  ///
+  /// In pt, this message translates to:
+  /// **'{bytes} de {max} bytes'**
+  String screenSkinSize(int bytes, int max);
+
+  /// No description provided for @screenElement.
+  ///
+  /// In pt, this message translates to:
+  /// **'{type, select, texto{Texto} letra{Letra da música} barra{Barra} disco{Disquinho} baterias{Baterias} ponteiros{Ponteiros} marcas{Marcas do relógio} linha{Linha} caixa{Caixa} circulo{Círculo} imagem{Imagem} other{{type}}}'**
+  String screenElement(String type);
+
+  /// No description provided for @screenField.
+  ///
+  /// In pt, this message translates to:
+  /// **'{field, select, t{Texto} f{Fonte} x{x} y{y} x2{x final} y2{y final} w{Largura} h{Altura} r{Raio} al{Alinhar} de{Mostra} borda{Borda} cheia{Cheia} cheio{Cheio} i{Imagem} cor{Cor} se{Aparece} other{{field}}}'**
+  String screenField(String field);
+
+  /// No description provided for @screenFieldValue.
+  ///
+  /// In pt, this message translates to:
+  /// **'{value, select, e{esquerda} c{centro} d{direita} musica{a música} seg{os segundos} vol{o volume} sim{sim} nao{não} acende{acende} apaga{apaga} inverte{inverte} sempre{sempre} tocando{tocando} pausado{pausado} par{segundo par} impar{segundo ímpar} other{{value}}}'**
+  String screenFieldValue(String value);
 }
 
 class _AppLocalizationsDelegate

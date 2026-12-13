@@ -43,6 +43,8 @@ Future<void> main() async {
     ]) {
       yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/fonts/OFL-$file.txt'));
     }
+    // Pixels das fontes da tela com knob (editor de Personalizar a tela).
+    yield LicenseEntryWithLineBreaks(['U8g2 fonts'], await rootBundle.loadString('assets/tela/LICENCA-fontes.txt'));
     // Pacotes do motor em Rust e bibliotecas do Android (os pacotes Dart o Flutter já lista).
     for (final asset in const ['assets/licenses/rust.json', 'assets/licenses/android.json']) {
       for (final e in jsonDecode(await rootBundle.loadString(asset)) as List) {

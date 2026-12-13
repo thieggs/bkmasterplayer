@@ -210,12 +210,19 @@ void main() {
     expect(hello['t'], 'hello');
     expect(hello['h'], connectProof('chave-do-teste', 'server', [meu, deles]));
 
-    // Só estados (nada de fila), até a letra carregar.
+    // Estados e o arquivo de personalização (nada de fila), até a letra carregar.
     Map<String, dynamic> st;
+    var arquivos = 0;
     do {
       st = await proxima();
+      if (st['t'] == 'skin') {
+        expect(st['v'], isNull); // nenhum escolhido: o desenho padrão da tela
+        arquivos++;
+        continue;
+      }
       expect(st['t'], 'state');
     } while (st['lyr'] != 'sync');
+    expect(arquivos, 1);
     expect(st['ti'], 'Segunda');
     expect(st['pos'], 42000);
     expect([st['ly'], st['ly2'], st['t2']], ['antes', 'depois', 45000]);

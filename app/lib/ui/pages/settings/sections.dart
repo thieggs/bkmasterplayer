@@ -612,7 +612,7 @@ class DevicesSettingsPage extends ConsumerWidget {
           ),
         ],
         // A tela da Ender 3 (Connect) ou a do carro: aparece depois que uma ligou.
-        if (s.screenMenu != null)
+        if (s.screenMenu != null || s.screenSkins.isNotEmpty)
           ListTile(
             leading: const Icon(Icons.tune),
             title: Text(l10n.screenCustomize),

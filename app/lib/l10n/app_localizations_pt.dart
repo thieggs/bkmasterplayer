@@ -2773,4 +2773,262 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get screenDefaults => 'Voltar tudo ao padrão';
+
+  @override
+  String get screenSkins => 'Arquivos de personalização';
+
+  @override
+  String get screenSkinsHint =>
+      'Desenhe o seu relógio e a sua tela de música, com imagens e ajustes prontos. A tela guarda só o arquivo em uso; os outros ficam aqui.';
+
+  @override
+  String get screenSkinDefault => 'Padrão';
+
+  @override
+  String get screenSkinDefaultHint => 'O desenho de fábrica da tela';
+
+  @override
+  String get screenSkinUntitled => 'Sem nome';
+
+  @override
+  String get screenSkinClock => 'relógio';
+
+  @override
+  String get screenSkinPlayer => 'tela de música';
+
+  @override
+  String screenSkinImages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count imagens',
+      one: '1 imagem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String screenSkinPrefs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ajustes',
+      one: '1 ajuste',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get screenSkinAdd => 'Adicionar arquivo';
+
+  @override
+  String get screenSkinPaste => 'Colar texto copiado';
+
+  @override
+  String get screenSkinExamples => 'Exemplos';
+
+  @override
+  String get screenSkinCreate => 'Criar no app';
+
+  @override
+  String get screenSkinSavePrefs => 'Salvar estes ajustes como arquivo';
+
+  @override
+  String get screenSkinPrefsName => 'Meus ajustes';
+
+  @override
+  String get screenSkinNewName => 'Minha tela';
+
+  @override
+  String get screenSkinWeb => 'Editor no navegador';
+
+  @override
+  String get screenSkinWebHint =>
+      'Mais espaço para desenhar, no computador: baixe o arquivo e adicione aqui';
+
+  @override
+  String get screenSkinHow => 'Como fazer o seu';
+
+  @override
+  String get screenSkinHowText =>
+      '1. Toque em Criar no app, ou use o editor no navegador (mais espaço, no computador).\n2. Monte o relógio e a tela de música com textos, formas, barras, ponteiros, a letra da música e imagens. A prévia mostra exatamente o que a tela vai mostrar.\n3. Nos textos, marcadores viram a hora, a data, a música, o tempo e o volume (a lista aparece no editor).\n4. Toque no arquivo para usar: ele chega na tela na hora. Padrão volta ao desenho de fábrica.\n5. Exporte para guardar ou mandar para alguém; Adicionar arquivo abre o .bktela.json de outra pessoa.';
+
+  @override
+  String get screenSkinEdit => 'Editar';
+
+  @override
+  String get screenSkinExport => 'Exportar';
+
+  @override
+  String get screenSkinDelete => 'Apagar';
+
+  @override
+  String screenSkinDeleteAsk(String name) {
+    return 'Apagar \"$name\"?';
+  }
+
+  @override
+  String screenSkinAdded(String name) {
+    return '\"$name\" adicionado';
+  }
+
+  @override
+  String get screenSkinErrNotSkin =>
+      'Não é um arquivo de personalização da tela (.bktela.json)';
+
+  @override
+  String get screenSkinErrTooBig =>
+      'Grande demais para a tela (até 6000 bytes)';
+
+  @override
+  String get screenSkinErrBadImage =>
+      'Uma das imagens do arquivo está estragada';
+
+  @override
+  String get screenSkinUse => 'Usar na tela';
+
+  @override
+  String get screenSkinName => 'Nome';
+
+  @override
+  String get screenSkinUsesDefault => 'Esta tela usa o desenho padrão.';
+
+  @override
+  String get screenSkinMakeOwn => 'Fazer a minha';
+
+  @override
+  String get screenSkinBackToDefault => 'Voltar ao padrão';
+
+  @override
+  String get screenSkinAddElement => 'Adicionar elemento';
+
+  @override
+  String get screenSkinElementHint =>
+      'Toque num elemento na prévia para escolher e arraste para mover. Os de baixo na lista ficam por cima.';
+
+  @override
+  String get screenSkinTextHint =>
+      'y é a linha de base das letras. Com largura, o texto alinha dentro dela e rola se não couber.';
+
+  @override
+  String get screenSkinTokens => 'Marcadores do texto';
+
+  @override
+  String get screenSkinUp => 'Subir';
+
+  @override
+  String get screenSkinDown => 'Descer';
+
+  @override
+  String get screenSkinDuplicate => 'Duplicar';
+
+  @override
+  String get screenSkinImagesTitle => 'Imagens';
+
+  @override
+  String get screenSkinImagesHint =>
+      'Até 4, de até 128×64. O escuro da imagem acende na tela.';
+
+  @override
+  String get screenSkinAddImage => 'Adicionar imagem';
+
+  @override
+  String screenSkinImageN(int n) {
+    return 'Imagem $n';
+  }
+
+  @override
+  String get screenSkinImageWidth => 'Largura';
+
+  @override
+  String get screenSkinThreshold => 'Claro / escuro';
+
+  @override
+  String get screenSkinDither => 'Pontilhado (fotos)';
+
+  @override
+  String get screenSkinInvert => 'Inverter';
+
+  @override
+  String get screenSkinPreset => 'Predefinição';
+
+  @override
+  String get screenSkinPresetHint =>
+      'Ajustes que o arquivo liga quando você o escolhe; o resto fica como está.';
+
+  @override
+  String get screenSkinNoChange => 'não muda';
+
+  @override
+  String screenSkinSize(int bytes, int max) {
+    return '$bytes de $max bytes';
+  }
+
+  @override
+  String screenElement(String type) {
+    String _temp0 = intl.Intl.selectLogic(type, {
+      'texto': 'Texto',
+      'letra': 'Letra da música',
+      'barra': 'Barra',
+      'disco': 'Disquinho',
+      'baterias': 'Baterias',
+      'ponteiros': 'Ponteiros',
+      'marcas': 'Marcas do relógio',
+      'linha': 'Linha',
+      'caixa': 'Caixa',
+      'circulo': 'Círculo',
+      'imagem': 'Imagem',
+      'other': '$type',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String screenField(String field) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      't': 'Texto',
+      'f': 'Fonte',
+      'x': 'x',
+      'y': 'y',
+      'x2': 'x final',
+      'y2': 'y final',
+      'w': 'Largura',
+      'h': 'Altura',
+      'r': 'Raio',
+      'al': 'Alinhar',
+      'de': 'Mostra',
+      'borda': 'Borda',
+      'cheia': 'Cheia',
+      'cheio': 'Cheio',
+      'i': 'Imagem',
+      'cor': 'Cor',
+      'se': 'Aparece',
+      'other': '$field',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String screenFieldValue(String value) {
+    String _temp0 = intl.Intl.selectLogic(value, {
+      'e': 'esquerda',
+      'c': 'centro',
+      'd': 'direita',
+      'musica': 'a música',
+      'seg': 'os segundos',
+      'vol': 'o volume',
+      'sim': 'sim',
+      'nao': 'não',
+      'acende': 'acende',
+      'apaga': 'apaga',
+      'inverte': 'inverte',
+      'sempre': 'sempre',
+      'tocando': 'tocando',
+      'pausado': 'pausado',
+      'par': 'segundo par',
+      'impar': 'segundo ímpar',
+      'other': '$value',
+    });
+    return '$_temp0';
+  }
 }

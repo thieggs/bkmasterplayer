@@ -16,6 +16,7 @@ import '../domain/models.dart';
 import '../player/player_controller.dart';
 import 'connect_auth.dart';
 import 'screen_prefs.dart';
+import 'screen_skin.dart';
 
 /// BKmasterplayer Connect: escolher em qual aparelho tocar e controlá-lo (estilo
 /// Spotify Connect), entre aparelhos logados na mesma conta.
@@ -403,6 +404,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     ref.listen(settingsProvider.select((s) => s.screenPrefs), (_, _) {
       _pushState(null, ref.read(playerProvider), liteOnly: true);
     });
+    ref.listen(settingsProvider.select((s) => screenSkinMessage(activeScreenSkin(s))), (_, line) => _pushSkin(line));
     Future.microtask(() => _start(gen, customName));
     return _connectAllowed ? _manualDevices() : const [];
   }
@@ -872,6 +874,8 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     if (lite) {
       _watchLyrics(s);
       c.send(_liteMessage(s));
+      // A tela só guarda o arquivo atual: manda a cada vez que ela liga.
+      c.ws.add(screenSkinMessage(activeScreenSkin(ref.read(settingsProvider))));
     } else {
       c.send(_queueMessage(s));
       c.send(_stateMessage(s));
@@ -951,6 +955,13 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
       if (liteOnly) continue;
       if (queueChanged) c.ws.add(queue ??= jsonEncode(_queueMessage(next)));
       c.ws.add(st ??= jsonEncode(_stateMessage(next)));
+    }
+  }
+
+  /// O arquivo de personalização escolhido (ou null) para as telas `lite` ligadas.
+  void _pushSkin(String line) {
+    for (final c in _controllers) {
+      if (c.lite && c.ws.readyState == WebSocket.open) c.ws.add(line);
     }
   }
 

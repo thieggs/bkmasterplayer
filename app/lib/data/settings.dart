@@ -69,6 +69,8 @@ class AppSettings {
     this.carScreen,
     this.screenPrefs = const {},
     this.screenMenu,
+    this.screenSkins = const [],
+    this.screenSkin,
     this.localFolders = const [],
     this.lastFmApiKey,
     this.lastFmForRadio = true,
@@ -188,6 +190,12 @@ class AppSettings {
   /// Lista de opções que a tela mandou (JSON); null = nenhuma tela ligou ainda.
   final String? screenMenu;
 
+  /// Arquivos de personalização da tela (.bktela.json, ver screen_skin.dart), em texto.
+  final List<String> screenSkins;
+
+  /// O arquivo de [screenSkins] em uso; null = o desenho padrão da tela.
+  final int? screenSkin;
+
   /// Pastas das músicas do aparelho (modo sem servidor).
   final List<String> localFolders;
 
@@ -272,6 +280,9 @@ class AppSettings {
     bool clearCarScreen = false,
     Map<String, int>? screenPrefs,
     String? screenMenu,
+    List<String>? screenSkins,
+    int? screenSkin,
+    bool clearScreenSkin = false,
     List<String>? localFolders,
     String? lastFmApiKey,
     bool clearLastFm = false,
@@ -334,6 +345,8 @@ class AppSettings {
         carScreen: clearCarScreen ? null : (carScreen ?? this.carScreen),
         screenPrefs: screenPrefs ?? this.screenPrefs,
         screenMenu: screenMenu ?? this.screenMenu,
+        screenSkins: screenSkins ?? this.screenSkins,
+        screenSkin: clearScreenSkin ? null : (screenSkin ?? this.screenSkin),
         localFolders: localFolders ?? this.localFolders,
         lastFmApiKey: clearLastFm ? null : (lastFmApiKey ?? this.lastFmApiKey),
         lastFmForRadio: lastFmForRadio ?? this.lastFmForRadio,
@@ -395,6 +408,8 @@ class AppSettings {
         'carScreen': carScreen,
         'screenPrefs': screenPrefs,
         'screenMenu': screenMenu,
+        'screenSkins': screenSkins,
+        'screenSkin': screenSkin,
         'localFolders': localFolders,
         'lastFmApiKey': lastFmApiKey,
         'lastFmForRadio': lastFmForRadio,
@@ -468,6 +483,8 @@ class AppSettings {
           if (e.key is String && e.value is int) e.key as String: e.value as int,
       },
       screenMenu: j['screenMenu'] as String?,
+      screenSkins: (j['screenSkins'] as List?)?.whereType<String>().toList() ?? const [],
+      screenSkin: j['screenSkin'] as int?,
       localFolders: (j['localFolders'] as List?)?.whereType<String>().toList() ?? d.localFolders,
       lastFmApiKey: j['lastFmApiKey'] as String?,
       lastFmForRadio: pick('lastFmForRadio', d.lastFmForRadio),

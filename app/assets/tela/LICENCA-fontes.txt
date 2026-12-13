@@ -1,0 +1,10 @@
+Pixels das fontes da tela com knob (fontes.json), tirados da biblioteca U8g2
+(https://github.com/olikraus/u8g2, código sob a licença BSD de 2 cláusulas). Cada
+grupo de fontes tem a sua licença (https://github.com/olikraus/u8g2/wiki/fntgrp):
+
+- 4x6, 5x7, 6x10 e 7x13b (u8g2_font_4x6, 5x7, 6x10 e 7x13B): fontes "misc-fixed"
+  do X11, de domínio público.
+- lisa18 a lisa42 (u8g2_font_logisoso18 a 42): Logisoso, de Mathieu Gabiot (2009),
+  SIL Open Font License 1.1.
+- 7seg (u8g2_font_7Segments_26x42): da coleção de fontes do U8g2; condições na
+  página acima.

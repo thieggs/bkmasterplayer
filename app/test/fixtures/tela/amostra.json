@@ -1,0 +1,102 @@
+[
+ {
+  "hora": [
+   2026,
+   12,
+   12,
+   21,
+   47,
+   36,
+   6
+  ],
+  "ms": 0,
+  "tocando": true,
+  "titulo": "Bohemian Rhapsody (Remastered 2011)",
+  "artista": "Queen",
+  "frase": "Is this the real life? Is this just fantasy?",
+  "pos": 83000,
+  "dur": 355000,
+  "vol": 0.8,
+  "batTela": 80,
+  "batCel": 55,
+  "lyr": "sync",
+  "mostraVolume": false,
+  "letra": 0,
+  "msPorPx": 40
+ },
+ {
+  "hora": [
+   2027,
+   1,
+   3,
+   9,
+   5,
+   7,
+   0
+  ],
+  "ms": 5321,
+  "tocando": false,
+  "titulo": "Ok",
+  "artista": "Ana",
+  "frase": "",
+  "pos": 1000,
+  "dur": 0,
+  "vol": 0.37,
+  "batTela": -1,
+  "batCel": 100,
+  "lyr": "sync",
+  "mostraVolume": true,
+  "letra": 2,
+  "msPorPx": 25
+ },
+ {
+  "hora": [
+   2026,
+   2,
+   28,
+   0,
+   0,
+   59,
+   6
+  ],
+  "ms": 7777,
+  "tocando": false,
+  "titulo": "Uma música com um nome bem comprido para rolar",
+  "artista": "Fulano de Tal e Banda",
+  "frase": "Uma frase bem comprida que vai quebrar em várias linhas pequenas aqui",
+  "pos": 400000,
+  "dur": 355000,
+  "vol": 0.0,
+  "batTela": 5,
+  "batCel": -1,
+  "lyr": "sync",
+  "mostraVolume": false,
+  "letra": 2,
+  "msPorPx": 60
+ },
+ {
+  "hora": [
+   2026,
+   7,
+   4,
+   12,
+   30,
+   0,
+   6
+  ],
+  "ms": 1000,
+  "tocando": true,
+  "titulo": "Sem sincronia",
+  "artista": "X",
+  "frase": "",
+  "pos": 0,
+  "dur": 180000,
+  "vol": 1.0,
+  "batTela": 100,
+  "batCel": 100,
+  "lyr": "plain",
+  "mostraVolume": false,
+  "letra": 1,
+  "msPorPx": 40
+ }
+]

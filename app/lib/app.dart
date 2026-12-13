@@ -34,6 +34,7 @@ import 'ui/pages/search_page.dart';
 import 'data/recommend.dart';
 import 'player/commands.dart';
 import 'ui/remote_volume.dart';
+import 'ui/pages/settings/screen_skin_editor_page.dart';
 import 'ui/pages/settings/look_page.dart';
 import 'ui/pages/settings/sections.dart';
 import 'ui/pages/settings/settings_page.dart';
@@ -112,6 +113,10 @@ final _routerProvider = Provider<GoRouter>((ref) {
                 path: 'look',
                 builder: (_, _) => const LookPage(),
                 routes: [GoRoute(path: ':part', builder: (_, state) => lookPartPage(state.pathParameters['part']!))],
+              ),
+              GoRoute(
+                path: 'screen/edit',
+                builder: (_, state) => ScreenSkinEditorPage(index: int.tryParse(state.uri.queryParameters['i'] ?? '') ?? -1),
               ),
               GoRoute(path: ':section', builder: (_, state) => settingsSectionPage(state.pathParameters['section']!)),
             ],
