@@ -297,10 +297,35 @@ class ConnectLink {
   }
 }
 
+/// Letra para a tela do knob (Connect `lite`): a linha cantada em [pos], as duas
+/// seguintes e quando a próxima começa (`t2`, ms no tempo da música), para a
+/// tela trocar sozinha na hora certa. Mesma regra da tela de letra do app.
+Map<String, dynamic> lyricsAt(Lyrics? l, Duration pos) {
+  if (l == null || l.lines.isEmpty) return {'lyr': 'none'};
+  if (!l.synced) return {'lyr': 'plain'};
+  final at = pos + l.offset;
+  var i = -1;
+  for (var j = 0; j < l.lines.length; j++) {
+    if ((l.lines[j].start ?? Duration.zero) <= at) i = j;
+  }
+  String line(int k) => k >= 0 && k < l.lines.length ? l.lines[k].text : '';
+  final next = i + 1 < l.lines.length ? l.lines[i + 1].start : null;
+  return {
+    'lyr': 'sync',
+    'ly': line(i),
+    'ly2': line(i + 1),
+    'ly3': line(i + 2),
+    if (next != null) 't2': (next - l.offset).inMilliseconds,
+  };
+}
+
 class _Controller {
-  _Controller(this.ws, this.name);
+  _Controller(this.ws, this.name, {this.lite = false});
   final WebSocket ws;
   final String name;
+
+  /// Tela pequena (ex.: ESP8266): estado enxuto com título e letra, sem a fila.
+  final bool lite;
   void send(Map<String, dynamic> m) {
     if (ws.readyState == WebSocket.open) ws.add(jsonEncode(m));
   }
@@ -317,6 +342,10 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
   String _username = '';
   ConnectInfo? _me;
   final _controllers = <_Controller>{};
+  // Letra da música atual, só enquanto há uma tela `lite` ligada.
+  ProviderSubscription<AsyncValue<Lyrics?>>? _lyricsSub;
+  String? _lyricsFor;
+  AsyncValue<Lyrics?> _lyrics = const AsyncLoading();
   final _failures = <String, List<DateTime>>{};
   final _statusNonces = NonceGuard();
   List<InternetAddress>? _broadcasts;
@@ -419,6 +448,9 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
       c.ws.close();
     }
     _controllers.clear();
+    // A assinatura da letra morre junto com o build; a próxima tela assina de novo.
+    _lyricsSub = null;
+    _lyricsFor = null;
   }
 
   // ---- Descoberta ----
@@ -775,7 +807,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
       if (path == '/connect' && WebSocketTransformer.isUpgradeRequest(req)) {
         final ws = await WebSocketTransformer.upgrade(req);
         ws.pingInterval = const Duration(seconds: 8);
-        await _handshake(ws, key, ip, req.uri.queryParameters['cn'] ?? '?');
+        await _handshake(ws, key, ip, req.uri.queryParameters['cn'] ?? '?', lite: req.uri.queryParameters['lite'] == '1');
         return;
       }
       return _json(req, {'error': 'not found'}, 404);
@@ -787,7 +819,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     }
   }
 
-  Future<void> _handshake(WebSocket ws, String? key, String ip, String name) async {
+  Future<void> _handshake(WebSocket ws, String? key, String ip, String name, {bool lite = false}) async {
     if (key == null) {
       ws.add(jsonEncode({'t': 'error', 'e': 'relogin'}));
       await ws.close();
@@ -799,20 +831,26 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
       await ws.close();
       return;
     }
-    _attach(ws, ok.$1, name, ok.$2);
+    _attach(ws, ok.$1, name, ok.$2, lite: lite);
   }
 
-  void _attach(WebSocket ws, StreamSubscription<dynamic> sub, String name, String proof) {
+  void _attach(WebSocket ws, StreamSubscription<dynamic> sub, String name, String proof, {bool lite = false}) {
     final me = _me!;
     // Se este aparelho controlava outro, volta a ser quem toca antes de
-    // mandar o estado (ver PlayerController.becameTarget).
-    ref.read(playerProvider.notifier).becameTarget();
-    final c = _Controller(ws, name);
+    // mandar o estado (ver PlayerController.becameTarget). Uma tela `lite` só
+    // mostra e controla o que já toca: não puxa a música para cá.
+    if (!lite) ref.read(playerProvider.notifier).becameTarget();
+    final c = _Controller(ws, name, lite: lite);
     _controllers.add(c);
     final s = ref.read(playerProvider);
     c.send({'t': 'hello', 'id': me.id, 'n': me.name, 'p': me.platform, 'h': proof});
-    c.send(_queueMessage(s));
-    c.send(_stateMessage(s));
+    if (lite) {
+      _watchLyrics(s);
+      c.send(_liteMessage(s));
+    } else {
+      c.send(_queueMessage(s));
+      c.send(_stateMessage(s));
+    }
     sub
       ..onData(_onCommand)
       ..onDone(() => _controllers.remove(c))
@@ -853,14 +891,51 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     };
   }
 
-  void _pushState(PlayerState? prev, PlayerState next) {
+  /// Estado para a tela `lite`: só o que ela desenha.
+  Map<String, dynamic> _liteMessage(PlayerState s) {
+    final song = s.current?.song;
+    final lyrics = song != null && _lyricsFor == song.id ? _lyrics : null;
+    return {
+      't': 'state',
+      'pl': s.playing,
+      'pos': s.position.inMilliseconds,
+      'dur': s.duration.inMilliseconds,
+      'vol': s.volume,
+      'ti': song?.title ?? '',
+      'ar': song?.displayArtist ?? '',
+      ...(lyrics == null || lyrics.isLoading ? const {'lyr': 'wait'} : lyricsAt(lyrics.value, s.position)),
+    };
+  }
+
+  /// Mantém a letra da música atual carregada enquanto houver tela `lite`.
+  void _watchLyrics(PlayerState s) {
+    final song = _controllers.any((c) => c.lite) ? s.current?.song : null;
+    if (song?.id == _lyricsFor) return;
+    _lyricsSub?.close();
+    _lyricsSub = null;
+    _lyricsFor = song?.id;
+    _lyrics = const AsyncLoading();
+    if (song == null) return;
+    _lyricsSub = ref.listen(lyricsProvider(song), (_, l) {
+      _lyrics = l;
+      if (!l.isLoading) _pushState(null, ref.read(playerProvider), liteOnly: true);
+    }, fireImmediately: true);
+  }
+
+  void _pushState(PlayerState? prev, PlayerState next, {bool liteOnly = false}) {
     if (_controllers.isEmpty) return;
-    final queue = !identical(prev?.queue, next.queue) ? jsonEncode(_queueMessage(next)) : null;
-    final st = jsonEncode(_stateMessage(next));
+    _watchLyrics(next);
+    final queueChanged = !identical(prev?.queue, next.queue);
+    String? queue, st, lite;
     for (final c in _controllers.toList()) {
       if (c.ws.readyState != WebSocket.open) continue;
-      if (queue != null) c.ws.add(queue);
-      c.ws.add(st);
+      if (c.lite) {
+        c.ws.add(lite ??= jsonEncode(_liteMessage(next)));
+        continue;
+      }
+      if (liteOnly) continue;
+      if (queueChanged) c.ws.add(queue ??= jsonEncode(_queueMessage(next)));
+      c.ws.add(st ??= jsonEncode(_stateMessage(next)));
     }
   }
 

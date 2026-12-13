@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:player_musica/connect/connect_auth.dart';
 import 'package:player_musica/connect/connect_service.dart';
 import 'package:player_musica/core/providers.dart';
 import 'package:player_musica/data/accounts.dart';
@@ -54,13 +56,15 @@ class _Aparelho {
   late ConnectDevice comoAparelho;
 }
 
-Future<_Aparelho> _sobe(String nome, SharedPreferences prefs) async {
+Future<_Aparelho> _sobe(String nome, SharedPreferences prefs, {Lyrics? letra}) async {
   final dir = await Directory.systemTemp.createTemp('connect_$nome');
   final c = ProviderContainer(overrides: [
     prefsProvider.overrideWithValue(prefs),
     supportDirProvider.overrideWithValue(dir),
     cacheDirProvider.overrideWithValue(dir),
     sessionProvider.overrideWith(_Sessao.new),
+    // Sem rede: a letra não sai do servidor de teste nem da internet.
+    lyricsProvider.overrideWith((ref, song) async => letra),
   ]);
   addTearDown(() async {
     c.dispose();
@@ -176,5 +180,47 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     expect(celular.estado.current?.song.id, 'm3');
     expect(pc.estado.current?.song.id, 'm3');
+  }, skip: skip, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('tela lite (ESP8266): título e letra sem a fila, e o knob controla', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final pc = await _sobe('pc', prefs,
+        letra: const Lyrics(synced: true, lines: [
+          LyricLine(start: Duration(seconds: 40), text: 'antes'),
+          LyricLine(start: Duration(seconds: 45), text: 'depois'),
+        ]));
+    pc.player.adoptQueue(musicas, index: 1, position: const Duration(seconds: 42), play: false);
+
+    // Do jeito que o firmware conecta.
+    final ws = await WebSocket.connect('ws://127.0.0.1:${pc.connect.jamPort}/connect?cid=tela&cn=Tela&lite=1');
+    addTearDown(ws.close);
+    final msgs = StreamIterator(ws.map((d) => Map<String, dynamic>.from(jsonDecode(d as String) as Map)));
+    Future<Map<String, dynamic>> proxima() async {
+      expect(await msgs.moveNext().timeout(const Duration(seconds: 5)), isTrue);
+      return msgs.current;
+    }
+
+    final desafio = await proxima();
+    expect(desafio['t'], 'challenge');
+    final deles = desafio['n'] as String;
+    const meu = '0123456789abcdef0123456789abcdef';
+    ws.add(jsonEncode({'t': 'auth', 'n': meu, 'h': connectProof('chave-do-teste', 'client', [deles, meu])}));
+    final hello = await proxima();
+    expect(hello['t'], 'hello');
+    expect(hello['h'], connectProof('chave-do-teste', 'server', [meu, deles]));
+
+    // Só estados (nada de fila), até a letra carregar.
+    Map<String, dynamic> st;
+    do {
+      st = await proxima();
+      expect(st['t'], 'state');
+    } while (st['lyr'] != 'sync');
+    expect(st['ti'], 'Segunda');
+    expect(st['pos'], 42000);
+    expect([st['ly'], st['ly2'], st['t2']], ['antes', 'depois', 45000]);
+
+    ws.add(jsonEncode({'t': 'cmd', 'c': 'next'}));
+    await _espera(() => pc.estado.current?.song.id == 'm3', 'o "próxima" da tela chegou');
   }, skip: skip, timeout: const Timeout(Duration(seconds: 60)));
 }
