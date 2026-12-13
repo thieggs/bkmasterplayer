@@ -3,6 +3,28 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.4
+
+### Aleatório smart igual em todo aparelho
+
+- **As marcas "+" (mais disso) e "−" (nunca) agora valem em todos os seus
+  aparelhos.** Marcou no celular, o computador já sabe. Elas ficam guardadas
+  no servidor, numa playlist privada que não aparece na sua lista. Marcou sem
+  internet, o app guarda e manda quando voltar.
+
+### Continue de onde parou em outro aparelho
+
+- **Abriu o app em outro aparelho, a fila vem junto.** Se você estava ouvindo
+  outra música no outro aparelho, o app abre nela, com a mesma fila.
+
+### Telinhas no Connect
+
+- **O Connect aceita telas pequenas, como a tela da Ender 3 com um ESP8266.**
+  Ela mostra música, artista, letra sincronizada e progresso, e o knob
+  controla volume, pausa, próxima e anterior. O projeto, com o passo a passo
+  para montar, está em
+  [tela-ender3-bkmasterplayer](https://github.com/thieggs/tela-ender3-bkmasterplayer).
+
 ## v1.8.3
 
 ### Consertos de uma auditoria do código inteiro
