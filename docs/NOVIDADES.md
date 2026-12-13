@@ -3,6 +3,26 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.9
+
+### Tela com knob: menu rápido e toca-discos
+
+- **Menu rápido:** nova ação para os cliques da tela (escolha em Configurações >
+  Tela com knob, ex.: 2 cliques). Por cima da letra aparecem anterior, pausar,
+  próxima e o + e o − do aleatório smart, com o nome embaixo; gire e clique. A
+  marca que a música já tem aparece na tela.
+- **Toca-discos** (no menu de segurar o botão, de brincadeira): girar o knob
+  adianta ou volta a música; um giro rápido pula mais. Pela tela do carro
+  também, a partir desta versão.
+- Precisa do firmware novo da tela.
+
+### Pequenas melhoras
+
+- Tela com knob: o endereço do editor no navegador aparece, com botão de
+  copiar (o app no celular, o editor no computador).
+- Editor da tela no app: tocar ou arrastar pega o elemento onde o dedo
+  encostou, até no vão entre os traços de um número.
+
 ## v1.8.8
 
 ### Tela com knob em aba própria
