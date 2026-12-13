@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../connect/screen_skin.dart';
 import '../../../core/providers.dart';
 import '../../../data/local/local_provider.dart';
 import '../../../data/recommend.dart';
@@ -60,6 +61,8 @@ class SettingsPage extends ConsumerWidget {
         item('sources', Icons.lyrics_outlined, l10n.settingsSources,
             'Last.fm: ${s.lastFmApiKey == null ? l10n.off : l10n.on} • ${l10n.onlineLyrics}: ${s.onlineLyrics ? l10n.on : l10n.off}'),
         item('devices', Icons.devices_outlined, l10n.settingsDevices, 'Connect: ${s.connectEnabled ? l10n.on : l10n.off} • ${l10n.party}'),
+        item('screen', Icons.monitor_outlined, l10n.screenCustomize,
+            '${l10n.screenSkins}: ${activeScreenSkin(s)?.name ?? l10n.screenSkinDefault}'),
         item('commands', Icons.bolt_outlined, l10n.commands,
             '${l10n.pauseOnVolumeZero}: ${s.pauseOnVolumeZero ? l10n.on : l10n.off}'),
         item('behavior', Icons.touch_app_outlined, l10n.behavior,

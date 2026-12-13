@@ -2757,11 +2757,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não deu para procurar. Ligue o Bluetooth e a localização e libere as permissões do app.';
 
   @override
-  String get screenCustomize => 'Personalizar a tela';
-
-  @override
-  String get screenCustomizeTile =>
-      'Tela com knob (Ender 3 ou carro): cliques, relógio, letra, disquinho e mais';
+  String get screenCustomize => 'Tela com knob';
 
   @override
   String get screenCustomizeHint =>

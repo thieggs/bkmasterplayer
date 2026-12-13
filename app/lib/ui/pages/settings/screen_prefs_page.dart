@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../connect/car_screen.dart';
+import '../../../connect/car_screen_sheet.dart';
 import '../../../connect/screen_prefs.dart';
 import '../../../connect/screen_skin.dart';
 import '../../../core/providers.dart';
@@ -14,7 +17,7 @@ import '../../../l10n/l10n.dart';
 import '../../actions.dart';
 import 'common.dart';
 
-/// Personalizar a tela com knob: os arquivos de personalização e as opções que ela
+/// Tela com knob: a do carro, os arquivos de personalização e as opções que a tela
 /// mandou, com os nomes dela. Cada troca vai para a tela na hora.
 class ScreenPrefsPage extends ConsumerWidget {
   const ScreenPrefsPage({super.key});
@@ -25,12 +28,32 @@ class ScreenPrefsPage extends ConsumerWidget {
     final s = ref.watch(settingsProvider);
     final set = ref.read(settingsProvider.notifier).update;
     final groups = screenMenuOf(s.screenMenu);
+    final car = ref.watch(carScreenProvider);
 
     return SettingsScaffold(
       title: l10n.screenCustomize,
-      back: '/settings/devices',
       children: [
         ListTile(subtitle: Text(groups == null ? l10n.screenCustomizeEmpty : l10n.screenCustomizeHint)),
+        if (Platform.isAndroid) ...[
+          SettingsSection(l10n.carScreen),
+          ListTile(
+            leading: const Icon(Icons.directions_car_outlined),
+            title: Text(s.carScreen == null ? l10n.carScreenChoose : l10n.carScreenChosen),
+            subtitle: Text(switch (car) {
+              CarScreenStatus.none => l10n.carScreenHint,
+              CarScreenStatus.waiting => l10n.carScreenWaiting,
+              CarScreenStatus.connected => l10n.carScreenConnected,
+            }),
+            trailing: s.carScreen == null
+                ? const Icon(Icons.chevron_right)
+                : IconButton(
+                    tooltip: l10n.carScreenForget,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => set((x) => x.copyWith(clearCarScreen: true)),
+                  ),
+            onTap: () => showCarScreenPicker(context),
+          ),
+        ],
         const _SkinsSection(),
         for (final g in groups ?? const <ScreenGroup>[]) ...[
           SettingsSection(g.name),

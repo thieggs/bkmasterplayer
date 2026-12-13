@@ -4852,14 +4852,8 @@ abstract class AppLocalizations {
   /// No description provided for @screenCustomize.
   ///
   /// In pt, this message translates to:
-  /// **'Personalizar a tela'**
+  /// **'Tela com knob'**
   String get screenCustomize;
-
-  /// No description provided for @screenCustomizeTile.
-  ///
-  /// In pt, this message translates to:
-  /// **'Tela com knob (Ender 3 ou carro): cliques, relógio, letra, disquinho e mais'**
-  String get screenCustomizeTile;
 
   /// No description provided for @screenCustomizeHint.
   ///

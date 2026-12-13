@@ -49,5 +49,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Personalização gráfica'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
+
+    // A tela com knob tem aba própria, sempre visível, e volta para Ajustes.
+    expect(find.text('Arquivos de personalização: Padrão'), findsOneWidget);
+    await tester.tap(find.text('Tela com knob'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ligue a tela uma vez para ela mandar as opções.'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.text('Personalização gráfica'), findsOneWidget);
   });
 }
