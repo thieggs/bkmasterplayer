@@ -166,6 +166,10 @@ jobs:
           # -i.bak: o sed do macOS (job do iPhone) não aceita -i sem sufixo.
           sed -i.bak "s/^version: .*/version: ${GITHUB_REF_NAME#v}+${GITHUB_RUN_NUMBER}/" app/pubspec.yaml
           rm app/pubspec.yaml.bak
+      # A imagem do Windows de dez/2026 veio sem unzip, e o flutter-action
+      # usa ele (subosito/flutter-action#408).
+      # shortcut: tirar quando sair a versão da ação com o #409.
+      - run: choco install unzip -y --no-progress
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: '3.41.6', channel: stable, cache: true }
       - run: rustup update stable
