@@ -130,8 +130,11 @@ class _EditorState extends ConsumerState<ScreenSkinEditorPage> {
   }
 
   /// O elemento de cima sob o dedo (com 2 px de folga): desenha cada um sozinho.
+  /// Toque na prévia: o elemento com um ponto aceso perto do dedo (o de cima primeiro); senão, o
+  /// menor que tem o dedo no retângulo dele (o vão entre os traços de um número também conta).
   void _pickAt((int, int) p, ScreenCanvas scratch, ScreenState st, List<SkinImage?> images) {
     final list = _elements ?? const [];
+    var best = -1, bestArea = 1 << 30;
     for (var k = list.length - 1; k >= 0; k--) {
       final o = list[k];
       if (o is! Map) continue;
@@ -144,17 +147,28 @@ class _EditorState extends ConsumerState<ScreenSkinEditorPage> {
         st,
         images,
       );
-      for (var dy = -2; dy <= 2; dy++) {
-        for (var dx = -2; dx <= 2; dx++) {
-          final x = p.$1 + dx, y = p.$2 + dy;
-          if (x >= 0 && x < screenWidth && y >= 0 && y < screenHeight && scratch.px[y * screenWidth + x] == 1) {
+      var x0 = screenWidth, y0 = screenHeight, x1 = -1, y1 = -1;
+      for (var y = 0; y < screenHeight; y++) {
+        for (var x = 0; x < screenWidth; x++) {
+          if (scratch.px[y * screenWidth + x] != 1) continue;
+          if ((x - p.$1).abs() <= 2 && (y - p.$2).abs() <= 2) {
             setState(() => _sel = k);
             return;
           }
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
         }
       }
+      final area = (x1 - x0 + 1) * (y1 - y0 + 1);
+      final inside = x1 >= 0 && p.$1 >= x0 - 2 && p.$1 <= x1 + 2 && p.$2 >= y0 - 2 && p.$2 <= y1 + 2;
+      if (inside && area < bestArea) {
+        best = k;
+        bestArea = area;
+      }
     }
-    setState(() => _sel = -1);
+    setState(() => _sel = best);
   }
 
   @override

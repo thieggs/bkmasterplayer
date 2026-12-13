@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:player_musica/connect/car_screen.dart';
 import 'package:player_musica/connect/connect_service.dart';
 import 'package:player_musica/connect/screen_prefs.dart';
+import 'package:player_musica/data/smart_marks.dart';
+import 'package:player_musica/domain/models.dart';
 import 'package:player_musica/player/player_controller.dart';
 
 // Como o firmware da tela manda (mandaMenu em tela_knob.ino), encurtado.
@@ -76,8 +78,27 @@ void main() {
     expect(carScreenCommand('{"t":"cmd","c":"menu","g":[]}')!.$1, 'menu');
   });
 
+  test('a tela do carro adianta e marca o smart (menu rápido e toca-discos)', () {
+    expect(carScreenCommand('{"t":"cmd","c":"seek","ms":61000}'), ('seek', 61000));
+    expect(carScreenCommand('{"t":"cmd","c":"seek","ms":-5}'), isNull);
+    expect(carScreenCommand('{"t":"cmd","c":"seek"}'), isNull);
+    final c = carScreenCommand('{"t":"cmd","c":"marca","more":true}')!;
+    expect(c.$1, 'marca');
+    expect((c.$2! as Map)['more'], isTrue);
+  });
+
   test('o estado lite leva as escolhas só quando há alguma', () {
     expect(liteState(const PlayerState(), null).containsKey('aj'), isFalse);
     expect(liteState(const PlayerState(), null, prefs: {'tema': 2})['aj'], {'tema': 2});
+  });
+
+  test('o estado lite diz se a música tem o + ou o − do smart', () {
+    const song = Song(id: 's1', title: 'Teste');
+    const tocando = PlayerState(queue: [QueueItem('q1', song)], index: 0);
+    expect(liteState(tocando, null).containsKey('mk'), isFalse);
+    expect(liteState(tocando, null, marks: const SmartMarks())['mk'], 0);
+    expect(liteState(tocando, null, marks: const SmartMarks(more: [song]))['mk'], 1);
+    expect(liteState(tocando, null, marks: const SmartMarks(never: [song]))['mk'], -1);
+    expect(liteState(const PlayerState(), null, marks: const SmartMarks()).containsKey('mk'), isFalse);
   });
 }

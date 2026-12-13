@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/providers.dart';
+import '../data/smart_marks.dart';
 import '../domain/models.dart';
 import '../player/player_controller.dart';
 import 'connect_service.dart';
@@ -51,6 +52,7 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
     _sub = _events.listen(_onEvent);
     ref.listen(playerProvider, (_, s) => _push(s));
     ref.listen(settingsProvider.select((s) => s.screenPrefs), (_, _) => _push(ref.read(playerProvider)));
+    ref.listen(smartMarksProvider, (_, _) => _push(ref.read(playerProvider)));
     ref.listen(settingsProvider.select((s) => screenSkinMessage(activeScreenSkin(s))), (_, _) => _sendSkin());
     unawaited(_call<void>('connect', addr));
     return CarScreenStatus.waiting;
@@ -108,7 +110,9 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
         p.previous();
       case 'vol':
         p.setVolume(c.$2! as double);
-      case 'menu' || 'ajustes':
+      case 'seek':
+        p.seek(Duration(milliseconds: c.$2! as int));
+      case 'menu' || 'ajustes' || 'marca':
         onScreenCommand(ref, c.$2! as Map);
     }
   }
@@ -118,7 +122,8 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
     _watchLyrics(s);
     final song = s.current?.song;
     final prefs = ref.read(settingsProvider).screenPrefs;
-    final m = liteState(s, song != null && song.id == _lyricsFor ? _lyrics : null, prefs: prefs);
+    final m = liteState(s, song != null && song.id == _lyricsFor ? _lyrics : null,
+        prefs: prefs, marks: ref.read(smartMarksProvider));
     if (_battery >= 0) m['bat'] = _battery;
     if (_throttle.due(m, DateTime.now())) unawaited(_call<void>('send', jsonEncode(m)));
   }
@@ -166,7 +171,11 @@ final carScreenProvider = NotifierProvider<CarScreenNotifier, CarScreenStatus>(C
     final v = j['v'];
     return v is num ? ('vol', v.toDouble().clamp(0.0, 1.0)) : null;
   }
-  if (c == 'menu' || c == 'ajustes') return (c as String, j);
+  if (c == 'seek') {
+    final ms = j['ms'];
+    return ms is num && ms >= 0 ? ('seek', ms.toInt()) : null;
+  }
+  if (c == 'menu' || c == 'ajustes' || c == 'marca') return (c as String, j);
   return c is String && const {'toggle', 'next', 'previous'}.contains(c) ? (c, null) : null;
 }
 

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/providers.dart';
 import '../data/settings.dart';
+import '../data/smart_marks.dart';
 import '../data/smart_saved.dart';
 import '../domain/models.dart';
 import '../player/player_controller.dart';
@@ -325,7 +326,9 @@ Map<String, dynamic> lyricsAt(Lyrics? l, Duration pos) {
 /// [lyrics] é a letra da música atual (null ou carregando: `lyr` = `wait`).
 /// `hora`: hora local em segundos desde 1970, para o relógio da tela parada.
 /// `aj`: as escolhas de Personalizar a tela (ver screen_prefs.dart).
-Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics, {Map<String, int> prefs = const {}}) {
+/// `mk`: a música tem o + (1) ou o − (-1) do aleatório smart, para o menu rápido da tela.
+Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics,
+    {Map<String, int> prefs = const {}, SmartMarks? marks}) {
   final song = s.current?.song;
   final now = DateTime.now();
   return {
@@ -339,6 +342,7 @@ Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics, {Map<
     'ar': song?.displayArtist ?? '',
     ...(lyrics == null || lyrics.isLoading ? const {'lyr': 'wait'} : lyricsAt(lyrics.value, s.position)),
     if (prefs.isNotEmpty) 'aj': prefs,
+    if (song != null && marks != null) 'mk': marks.isMore(song.id) ? 1 : (marks.isNever(song.id) ? -1 : 0),
   };
 }
 
@@ -401,9 +405,11 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     _username = session?.account.username ?? '';
     _uh = _userHash(_username);
     ref.listen(playerProvider, _pushState);
+    // Os ajustes e as marcas do smart (o "mk") mudam sem o player mudar.
     ref.listen(settingsProvider.select((s) => s.screenPrefs), (_, _) {
       _pushState(null, ref.read(playerProvider), liteOnly: true);
     });
+    ref.listen(smartMarksProvider, (_, _) => _pushState(null, ref.read(playerProvider), liteOnly: true));
     ref.listen(settingsProvider.select((s) => screenSkinMessage(activeScreenSkin(s))), (_, line) => _pushSkin(line));
     Future.microtask(() => _start(gen, customName));
     return _connectAllowed ? _manualDevices() : const [];
@@ -923,7 +929,8 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
   Map<String, dynamic> _liteMessage(PlayerState s) {
     final song = s.current?.song;
     final prefs = ref.read(settingsProvider).screenPrefs;
-    return liteState(s, song != null && _lyricsFor == song.id ? _lyrics : null, prefs: prefs);
+    return liteState(s, song != null && _lyricsFor == song.id ? _lyrics : null,
+        prefs: prefs, marks: ref.read(smartMarksProvider));
   }
 
   /// Mantém a letra da música atual carregada enquanto houver tela `lite`.

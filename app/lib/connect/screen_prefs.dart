@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers.dart';
+import '../player/player_controller.dart';
 
 /// Personalizar a tela com knob (a da Ender 3 no PC ou a do carro; firmware em
 /// github.com/thieggs/tela-ender3-bkmasterplayer). As escolhas moram aqui, não
@@ -60,7 +61,7 @@ Map<String, int>? parseScreenPrefs(Object? v) {
   return out;
 }
 
-/// `cmd` de uma tela com `menu` ou `ajustes`: guarda. false se era outro comando.
+/// `cmd` de uma tela: `menu` e `ajustes` (guarda) ou `marca` (+ ou − do smart). false se era outro comando.
 bool onScreenCommand(Ref ref, Map<dynamic, dynamic> m) {
   final settings = ref.read(settingsProvider.notifier);
   switch (m['c']) {
@@ -75,6 +76,9 @@ bool onScreenCommand(Ref ref, Map<dynamic, dynamic> m) {
       final now = ref.read(settingsProvider).screenPrefs;
       final merged = {...now, ...v};
       if (!mapEquals(merged, now)) settings.update((s) => s.copyWith(screenPrefs: merged));
+      return true;
+    case 'marca': // menu rápido da tela: + ou − do aleatório smart na que está tocando (de novo: tira)
+      ref.read(playerProvider.notifier).smartMark(more: m['more'] == true);
       return true;
   }
   return false;
