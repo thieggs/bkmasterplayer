@@ -90,6 +90,7 @@ class MainActivity : AudioServiceActivity() {
         if (jamEngine?.get() !== flutterEngine) {
             JamNearby(applicationContext, messenger)
             JamBluetooth(applicationContext, messenger)
+            TelaBluetooth(applicationContext, messenger)
             jamEngine = java.lang.ref.WeakReference(flutterEngine)
         }
     }

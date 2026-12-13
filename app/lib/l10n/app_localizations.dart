@@ -4794,6 +4794,60 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Tocando agora'**
   String get smartSavedPlaying;
+
+  /// No description provided for @carScreen.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tela do carro'**
+  String get carScreen;
+
+  /// No description provided for @carScreenChoose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher a tela do carro'**
+  String get carScreenChoose;
+
+  /// No description provided for @carScreenChosen.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tela do carro escolhida'**
+  String get carScreenChosen;
+
+  /// No description provided for @carScreenHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tela da Ender 3 com ESP32, por Bluetooth: mostra a música, a letra e as baterias, e o knob controla o player.'**
+  String get carScreenHint;
+
+  /// No description provided for @carScreenWaiting.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esperando a tela. Ela conecta sozinha quando ligar.'**
+  String get carScreenWaiting;
+
+  /// No description provided for @carScreenConnected.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conectada'**
+  String get carScreenConnected;
+
+  /// No description provided for @carScreenForget.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esquecer a tela'**
+  String get carScreenForget;
+
+  /// No description provided for @carScreenSearching.
+  ///
+  /// In pt, this message translates to:
+  /// **'Procurando… Ligue a tela perto do celular.'**
+  String get carScreenSearching;
+
+  /// No description provided for @carScreenScanFailed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não deu para procurar. Ligue o Bluetooth e a localização e libere as permissões do app.'**
+  String get carScreenScanFailed;
 }
 
 class _AppLocalizationsDelegate

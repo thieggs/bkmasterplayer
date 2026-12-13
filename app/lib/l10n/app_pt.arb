@@ -1107,5 +1107,14 @@
  "@smartSavedDeleted": {
   "placeholders": { "name": { "type": "String" } }
  },
- "smartSavedPlaying": "Tocando agora"
+ "smartSavedPlaying": "Tocando agora",
+ "carScreen": "Tela do carro",
+ "carScreenChoose": "Escolher a tela do carro",
+ "carScreenChosen": "Tela do carro escolhida",
+ "carScreenHint": "Tela da Ender 3 com ESP32, por Bluetooth: mostra a música, a letra e as baterias, e o knob controla o player.",
+ "carScreenWaiting": "Esperando a tela. Ela conecta sozinha quando ligar.",
+ "carScreenConnected": "Conectada",
+ "carScreenForget": "Esquecer a tela",
+ "carScreenSearching": "Procurando… Ligue a tela perto do celular.",
+ "carScreenScanFailed": "Não deu para procurar. Ligue o Bluetooth e a localização e libere as permissões do app."
 }

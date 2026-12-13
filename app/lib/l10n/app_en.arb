@@ -1014,5 +1014,14 @@
  "@smartSavedDeleted": {
   "placeholders": { "name": { "type": "String" } }
  },
- "smartSavedPlaying": "Playing now"
+ "smartSavedPlaying": "Playing now",
+ "carScreen": "Car screen",
+ "carScreenChoose": "Choose the car screen",
+ "carScreenChosen": "Car screen chosen",
+ "carScreenHint": "Ender 3 screen with an ESP32, over Bluetooth: shows the song, the lyrics and the batteries, and the knob controls the player.",
+ "carScreenWaiting": "Waiting for the screen. It connects by itself when it turns on.",
+ "carScreenConnected": "Connected",
+ "carScreenForget": "Forget the screen",
+ "carScreenSearching": "Searching… Turn the screen on near the phone.",
+ "carScreenScanFailed": "Couldn't search. Turn on Bluetooth and location, and allow the app's permissions."
 }

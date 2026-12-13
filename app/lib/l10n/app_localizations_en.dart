@@ -2725,4 +2725,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smartSavedPlaying => 'Playing now';
+
+  @override
+  String get carScreen => 'Car screen';
+
+  @override
+  String get carScreenChoose => 'Choose the car screen';
+
+  @override
+  String get carScreenChosen => 'Car screen chosen';
+
+  @override
+  String get carScreenHint =>
+      'Ender 3 screen with an ESP32, over Bluetooth: shows the song, the lyrics and the batteries, and the knob controls the player.';
+
+  @override
+  String get carScreenWaiting =>
+      'Waiting for the screen. It connects by itself when it turns on.';
+
+  @override
+  String get carScreenConnected => 'Connected';
+
+  @override
+  String get carScreenForget => 'Forget the screen';
+
+  @override
+  String get carScreenSearching =>
+      'Searching… Turn the screen on near the phone.';
+
+  @override
+  String get carScreenScanFailed =>
+      'Couldn\'t search. Turn on Bluetooth and location, and allow the app\'s permissions.';
 }

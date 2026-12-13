@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../connect/connect_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../connect/car_screen.dart';
+import '../../../connect/car_screen_sheet.dart';
 import '../../../connect/devices_sheet.dart';
 import '../../../src/rust/api/portal.dart' as rust;
 import '../../../core/providers.dart';
@@ -559,6 +561,7 @@ class DevicesSettingsPage extends ConsumerWidget {
     final s = ref.watch(settingsProvider);
     final set = ref.read(settingsProvider.notifier).update;
     final allowed = ref.watch(jamAllowlistProvider);
+    final car = ref.watch(carScreenProvider);
 
     return SettingsScaffold(
       title: l10n.settingsDevices,
@@ -586,6 +589,26 @@ class DevicesSettingsPage extends ConsumerWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => showDevicesSheet(context),
         ),
+        if (Platform.isAndroid) ...[
+          SettingsSection(l10n.carScreen),
+          ListTile(
+            leading: const Icon(Icons.directions_car_outlined),
+            title: Text(s.carScreen == null ? l10n.carScreenChoose : l10n.carScreenChosen),
+            subtitle: Text(switch (car) {
+              CarScreenStatus.none => l10n.carScreenHint,
+              CarScreenStatus.waiting => l10n.carScreenWaiting,
+              CarScreenStatus.connected => l10n.carScreenConnected,
+            }),
+            trailing: s.carScreen == null
+                ? const Icon(Icons.chevron_right)
+                : IconButton(
+                    tooltip: l10n.carScreenForget,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => set((x) => x.copyWith(clearCarScreen: true)),
+                  ),
+            onTap: () => showCarScreenPicker(context),
+          ),
+        ],
         SettingsSection(l10n.party),
         if (Platform.isAndroid)
           SwitchListTile(

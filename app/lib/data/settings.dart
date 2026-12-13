@@ -66,6 +66,7 @@ class AppSettings {
     this.keepAliveWhenPaused = true,
     this.connectEnabled = true,
     this.deviceName,
+    this.carScreen,
     this.localFolders = const [],
     this.lastFmApiKey,
     this.lastFmForRadio = true,
@@ -176,6 +177,9 @@ class AppSettings {
   /// Nome mostrado aos outros aparelhos (null = nome do sistema).
   final String? deviceName;
 
+  /// Endereço Bluetooth da tela do carro (ESP32) escolhida; null = nenhuma.
+  final String? carScreen;
+
   /// Pastas das músicas do aparelho (modo sem servidor).
   final List<String> localFolders;
 
@@ -256,6 +260,8 @@ class AppSettings {
     bool? connectEnabled,
     String? deviceName,
     bool clearDeviceName = false,
+    String? carScreen,
+    bool clearCarScreen = false,
     List<String>? localFolders,
     String? lastFmApiKey,
     bool clearLastFm = false,
@@ -315,6 +321,7 @@ class AppSettings {
         keepAliveWhenPaused: keepAliveWhenPaused ?? this.keepAliveWhenPaused,
         connectEnabled: connectEnabled ?? this.connectEnabled,
         deviceName: clearDeviceName ? null : (deviceName ?? this.deviceName),
+        carScreen: clearCarScreen ? null : (carScreen ?? this.carScreen),
         localFolders: localFolders ?? this.localFolders,
         lastFmApiKey: clearLastFm ? null : (lastFmApiKey ?? this.lastFmApiKey),
         lastFmForRadio: lastFmForRadio ?? this.lastFmForRadio,
@@ -373,6 +380,7 @@ class AppSettings {
         'keepAliveWhenPaused': keepAliveWhenPaused,
         'connectEnabled': connectEnabled,
         'deviceName': deviceName,
+        'carScreen': carScreen,
         'localFolders': localFolders,
         'lastFmApiKey': lastFmApiKey,
         'lastFmForRadio': lastFmForRadio,
@@ -440,6 +448,7 @@ class AppSettings {
       keepAliveWhenPaused: pick('keepAliveWhenPaused', d.keepAliveWhenPaused),
       connectEnabled: pick('connectEnabled', d.connectEnabled),
       deviceName: j['deviceName'] as String?,
+      carScreen: j['carScreen'] as String?,
       localFolders: (j['localFolders'] as List?)?.whereType<String>().toList() ?? d.localFolders,
       lastFmApiKey: j['lastFmApiKey'] as String?,
       lastFmForRadio: pick('lastFmForRadio', d.lastFmForRadio),

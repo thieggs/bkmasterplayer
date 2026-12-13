@@ -2725,4 +2725,34 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get smartSavedPlaying => 'Tocando agora';
+
+  @override
+  String get carScreen => 'Tela do carro';
+
+  @override
+  String get carScreenChoose => 'Escolher a tela do carro';
+
+  @override
+  String get carScreenChosen => 'Tela do carro escolhida';
+
+  @override
+  String get carScreenHint =>
+      'Tela da Ender 3 com ESP32, por Bluetooth: mostra a música, a letra e as baterias, e o knob controla o player.';
+
+  @override
+  String get carScreenWaiting =>
+      'Esperando a tela. Ela conecta sozinha quando ligar.';
+
+  @override
+  String get carScreenConnected => 'Conectada';
+
+  @override
+  String get carScreenForget => 'Esquecer a tela';
+
+  @override
+  String get carScreenSearching => 'Procurando… Ligue a tela perto do celular.';
+
+  @override
+  String get carScreenScanFailed =>
+      'Não deu para procurar. Ligue o Bluetooth e a localização e libere as permissões do app.';
 }

@@ -319,6 +319,25 @@ Map<String, dynamic> lyricsAt(Lyrics? l, Duration pos) {
   };
 }
 
+/// Estado para uma tela `lite` (Connect ou tela do carro): só o que ela desenha.
+/// [lyrics] é a letra da música atual (null ou carregando: `lyr` = `wait`).
+/// `hora`: hora local em segundos desde 1970, para o relógio da tela parada.
+Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics) {
+  final song = s.current?.song;
+  final now = DateTime.now();
+  return {
+    't': 'state',
+    'hora': now.millisecondsSinceEpoch ~/ 1000 + now.timeZoneOffset.inSeconds,
+    'pl': s.playing,
+    'pos': s.position.inMilliseconds,
+    'dur': s.duration.inMilliseconds,
+    'vol': s.volume,
+    'ti': song?.title ?? '',
+    'ar': song?.displayArtist ?? '',
+    ...(lyrics == null || lyrics.isLoading ? const {'lyr': 'wait'} : lyricsAt(lyrics.value, s.position)),
+  };
+}
+
 class _Controller {
   _Controller(this.ws, this.name, {this.lite = false});
   final WebSocket ws;
@@ -891,20 +910,9 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     };
   }
 
-  /// Estado para a tela `lite`: só o que ela desenha.
   Map<String, dynamic> _liteMessage(PlayerState s) {
     final song = s.current?.song;
-    final lyrics = song != null && _lyricsFor == song.id ? _lyrics : null;
-    return {
-      't': 'state',
-      'pl': s.playing,
-      'pos': s.position.inMilliseconds,
-      'dur': s.duration.inMilliseconds,
-      'vol': s.volume,
-      'ti': song?.title ?? '',
-      'ar': song?.displayArtist ?? '',
-      ...(lyrics == null || lyrics.isLoading ? const {'lyr': 'wait'} : lyricsAt(lyrics.value, s.position)),
-    };
+    return liteState(s, song != null && _lyricsFor == song.id ? _lyrics : null);
   }
 
   /// Mantém a letra da música atual carregada enquanto houver tela `lite`.

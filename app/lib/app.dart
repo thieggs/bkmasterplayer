@@ -10,6 +10,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'connect/car_screen.dart';
 import 'connect/connect_service.dart';
 import 'core/providers.dart';
 import 'data/app_update.dart';
@@ -228,6 +229,8 @@ class _PlayerAppState extends ConsumerState<PlayerApp> {
     ref.watch(playerProvider.select((_) => 0));
     // Connect: anuncia este aparelho e aceita controle enquanto o app roda.
     ref.listen(connectProvider, (_, _) {});
+    // Tela do carro (ESP32 por Bluetooth): liga sozinha quando aparece.
+    ref.listen(carScreenProvider, (_, _) {});
     // Conta com portal: segue o endereço do túnel mesmo em casa (ver PortalRefreshNotifier).
     ref.listen(portalRefreshProvider, (_, _) {});
     // Comandos automáticos (ex.: volume no mínimo pausa).
