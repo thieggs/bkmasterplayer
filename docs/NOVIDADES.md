@@ -3,6 +3,24 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.7
+
+### Arquivos de personalização da tela
+
+- **Relógio e tela de música do seu jeito na tela com knob.** Em
+  Configurações > Aparelhos e Festa > Personalizar a tela, a nova seção
+  Arquivos de personalização guarda arquivos `.bktela.json`, que redesenham o
+  relógio e a tela de música com textos (hora, data, música, tempo, volume,
+  baterias), a letra, barras, ponteiros, formas e até 4 imagens, e podem trazer
+  ajustes prontos. Toque num para usar: ele chega na tela na hora. Padrão volta
+  ao desenho de fábrica.
+- **Três jeitos de fazer um:** Criar no app (editor com prévia igual à tela,
+  arrastar para mover e foto que vira imagem da tela), o
+  [editor no navegador](https://thieggs.github.io/tela-ender3-bkmasterplayer/editor/),
+  com mais espaço no computador, ou adicionar o arquivo de outra pessoa (por
+  arquivo ou colando o texto). Vem com exemplos e um "Como fazer o seu".
+  Precisa do firmware novo da tela e, no PC pela USB, da ponte nova.
+
 ## v1.8.6
 
 ### Personalizar a tela
