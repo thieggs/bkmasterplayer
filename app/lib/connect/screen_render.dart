@@ -265,10 +265,11 @@ class ScreenState {
     this.showVolume = false,
     this.lyricsSize = 0,
     this.msPerPx = 40,
+    this.semLetra = 0,
   });
 
   final DateTime time;
-  final int ms, pos, dur, batScreen, batPhone, lyricsSize, msPerPx;
+  final int ms, pos, dur, batScreen, batPhone, lyricsSize, msPerPx, semLetra;
   final bool playing, showVolume;
   final String title, artist, line, lyr;
   final double vol;
@@ -388,6 +389,53 @@ List<String> _wrap(ScreenCanvas t, String s, int max, int width) {
   return lines;
 }
 
+// Golfinho de 16x12 subindo, no alto e descendo (XBM: bit 0 = pixel da esquerda), como skin.h.
+const _golfinho = [
+  [0x00, 0xc0, 0x00, 0x70, 0x30, 0x78, 0x60, 0x7f, 0xc0, 0x7f, 0xe0, 0x3f, 0xf0, 0x1f, 0xf8, 0x17, 0xfc, 0x10, 0x7d, 0x00, 0x0e, 0x00, 0x05, 0x00],
+  [0x00, 0x00, 0x00, 0x00, 0x80, 0x01, 0xc0, 0x01, 0xf1, 0x1f, 0xfb, 0x7f, 0xfe, 0xff, 0xf3, 0x3f, 0x01, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+  [0x05, 0x00, 0x0e, 0x00, 0x7d, 0x0c, 0xf8, 0x0d, 0xf0, 0x1f, 0xe0, 0x3f, 0xc0, 0x7f, 0x80, 0x7f, 0x00, 0x7d, 0x00, 0x79, 0x00, 0x70, 0x00, 0xc0],
+];
+
+// Onda da água (0 a 2 px abaixo da superfície) na coluna [c].
+int _ondaEm(int c, int t) {
+  final q = (c + t ~/ 50) % 12;
+  return (q < 6 ? q : 12 - q) ~/ 3;
+}
+
+// Música sem letra (ajuste "Sem letra"): barras de som ou um golfinho pulando nas ondas.
+void _semLetraEm(ScreenCanvas t, ScreenState e, int x, int y, int w, int h) {
+  final pos = e.pos;
+  if (e.semLetra == 1) {
+    final n = w ~/ 6, x0 = x + (w - n * 6 + 2) ~/ 2;
+    final k = pos ~/ 120;
+    for (var i = 0; i < n; i++) {
+      var a = (k * (i * 7 % 5 + 2) + i * 11) % 32, b = (k * (i * 3 % 4 + 1) + i * 5) % 22;
+      a = a < 16 ? a : 31 - a;
+      b = b < 11 ? b : 21 - b;
+      final alto = e.playing ? 1 + (a + b) * (h - 2) ~/ 25 : 1;
+      t.box(x0 + i * 6, y + h - alto, 4, alto);
+    }
+    return;
+  }
+  final agua = y + h - 4, vao = w - 16;
+  if (vao < 1 || h < 16) return;
+  // Pulos inteiros na largura: some embaixo d'água na volta, sem pular de lado.
+  final pulos = vao ~/ 48 > 0 ? vao ~/ 48 : 1, len = vao ~/ pulos;
+  final s = pos ~/ 30 % (pulos * len), p = s % len;
+  final topo = agua - (h - 5) * 4 * p * (len - p) ~/ (len * len);
+  final g = _golfinho[p * 3 ~/ len];
+  for (var c = 0; c < w; c++) {
+    t.pixel(x + c, agua + _ondaEm(c, pos));
+  }
+  for (var j = 0; j < 12; j++) {
+    for (var i = 0; i < 16; i++) {
+      if (((g[j * 2 + (i >> 3)] >> (i & 7)) & 1) == 1 && topo + j < agua + _ondaEm(s + i, pos)) {
+        t.pixel(x + s + i, topo + j);
+      }
+    }
+  }
+}
+
 void lyricsInBox(ScreenCanvas t, ScreenState e, int x, int y, int w, int h) {
   t.setFont('6x10');
   if (e.showVolume) {
@@ -399,6 +447,10 @@ void lyricsInBox(ScreenCanvas t, ScreenState e, int x, int y, int w, int h) {
     return;
   }
   if (e.lyr != 'sync') {
+    if (e.semLetra != 0 && e.lyr != 'wait') {  // "none" e "plain": não há frase para mostrar
+      _semLetraEm(t, e, x, y, w, h);
+      return;
+    }
     final m = switch (e.lyr) {
       'plain' => 'letra sem sincronia',
       'wait' => 'buscando letra...',

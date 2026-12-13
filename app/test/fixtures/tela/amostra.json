@@ -98,5 +98,57 @@
   "mostraVolume": false,
   "letra": 1,
   "msPorPx": 40
+ },
+ {
+  "hora": [
+   2026,
+   12,
+   13,
+   22,
+   10,
+   5,
+   0
+  ],
+  "ms": 2000,
+  "tocando": true,
+  "titulo": "Instrumental",
+  "artista": "Banda",
+  "frase": "",
+  "pos": 47000,
+  "dur": 200000,
+  "vol": 0.8,
+  "batTela": 80,
+  "batCel": 55,
+  "lyr": "none",
+  "mostraVolume": false,
+  "letra": 0,
+  "msPorPx": 40,
+  "semLetra": 1
+ },
+ {
+  "hora": [
+   2026,
+   12,
+   13,
+   22,
+   11,
+   0,
+   0
+  ],
+  "ms": 3000,
+  "tocando": true,
+  "titulo": "Golfinho",
+  "artista": "Mar",
+  "frase": "",
+  "pos": 33750,
+  "dur": 200000,
+  "vol": 0.8,
+  "batTela": 80,
+  "batCel": 55,
+  "lyr": "plain",
+  "mostraVolume": false,
+  "letra": 0,
+  "msPorPx": 40,
+  "semLetra": 2
  }
 ]

@@ -105,6 +105,7 @@ class _EditorState extends ConsumerState<ScreenSkinEditorPage> {
       lyr: lyr,
       lyricsSize: aj['letra'] ?? 0,
       msPerPx: const [60, 40, 25][(aj['rolar'] ?? 1).clamp(0, 2)],
+      semLetra: aj['anim'] ?? 0,
     );
   }
 
