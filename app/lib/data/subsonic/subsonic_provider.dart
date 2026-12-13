@@ -250,11 +250,15 @@ class SubsonicProvider implements MusicProvider {
   Future<void> setRating(String id, int rating) => client.get('setRating', {'id': id, 'rating': rating});
 
   @override
-  Future<void> scrobble(String songId, {required bool submission, DateTime? time}) => client.get('scrobble', {
-        'id': songId,
-        'submission': submission,
-        'time': time?.millisecondsSinceEpoch,
-      });
+  // async: o Future de client.get é de Map, e o `.catchError((_) {})` de quem
+  // chama quebrava ("must return a value of the future's type") sem internet.
+  Future<void> scrobble(String songId, {required bool submission, DateTime? time}) async {
+    await client.get('scrobble', {
+      'id': songId,
+      'submission': submission,
+      'time': time?.millisecondsSinceEpoch,
+    });
+  }
 
   @override
   Future<Lyrics?> lyrics(Song song) async {
