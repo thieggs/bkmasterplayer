@@ -4848,6 +4848,36 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Não deu para procurar. Ligue o Bluetooth e a localização e libere as permissões do app.'**
   String get carScreenScanFailed;
+
+  /// No description provided for @screenCustomize.
+  ///
+  /// In pt, this message translates to:
+  /// **'Personalizar a tela'**
+  String get screenCustomize;
+
+  /// No description provided for @screenCustomizeTile.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tela com knob (Ender 3 ou carro): cliques, relógio, letra, disquinho e mais'**
+  String get screenCustomizeTile;
+
+  /// No description provided for @screenCustomizeHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'As opções vêm da própria tela e cada troca chega nela na hora. O menu do botão dela (segure 2 s) muda as mesmas.'**
+  String get screenCustomizeHint;
+
+  /// No description provided for @screenCustomizeEmpty.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ligue a tela uma vez para ela mandar as opções.'**
+  String get screenCustomizeEmpty;
+
+  /// No description provided for @screenDefaults.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar tudo ao padrão'**
+  String get screenDefaults;
 }
 
 class _AppLocalizationsDelegate

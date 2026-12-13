@@ -2756,4 +2756,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get carScreenScanFailed =>
       'Couldn\'t search. Turn on Bluetooth and location, and allow the app\'s permissions.';
+
+  @override
+  String get screenCustomize => 'Customize the screen';
+
+  @override
+  String get screenCustomizeTile =>
+      'Knob screen (Ender 3 or car): clicks, clock, lyrics, spinning disc and more';
+
+  @override
+  String get screenCustomizeHint =>
+      'The options come from the screen itself, and each change reaches it right away. Its button menu (hold 2 s) changes the same ones.';
+
+  @override
+  String get screenCustomizeEmpty =>
+      'Turn the screen on once so it sends its options.';
+
+  @override
+  String get screenDefaults => 'Reset everything to default';
 }

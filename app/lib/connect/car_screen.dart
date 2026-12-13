@@ -10,6 +10,7 @@ import '../core/providers.dart';
 import '../domain/models.dart';
 import '../player/player_controller.dart';
 import 'connect_service.dart';
+import 'screen_prefs.dart';
 
 /// Tela do carro: um ESP32 com a tela da Ender 3, ligado a este celular por
 /// Bluetooth LE (lado nativo em TelaBluetooth.kt; firmware em
@@ -48,6 +49,7 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
     if (addr == null) return CarScreenStatus.none;
     _sub = _events.listen(_onEvent);
     ref.listen(playerProvider, (_, s) => _push(s));
+    ref.listen(settingsProvider.select((s) => s.screenPrefs), (_, _) => _push(ref.read(playerProvider)));
     unawaited(_call<void>('connect', addr));
     return CarScreenStatus.waiting;
   }
@@ -101,7 +103,9 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
       case 'previous':
         p.previous();
       case 'vol':
-        p.setVolume(c.$2!);
+        p.setVolume(c.$2! as double);
+      case 'menu' || 'ajustes':
+        onScreenCommand(ref, c.$2! as Map);
     }
   }
 
@@ -109,7 +113,8 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
     if (!ref.mounted || state != CarScreenStatus.connected) return;
     _watchLyrics(s);
     final song = s.current?.song;
-    final m = liteState(s, song != null && song.id == _lyricsFor ? _lyrics : null);
+    final prefs = ref.read(settingsProvider).screenPrefs;
+    final m = liteState(s, song != null && song.id == _lyricsFor ? _lyrics : null, prefs: prefs);
     if (_battery >= 0) m['bat'] = _battery;
     if (_throttle.due(m, DateTime.now())) unawaited(_call<void>('send', jsonEncode(m)));
   }
@@ -132,9 +137,10 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
 
 final carScreenProvider = NotifierProvider<CarScreenNotifier, CarScreenStatus>(CarScreenNotifier.new);
 
-/// Linha da tela do carro → comando. Só os do knob: a tela não passa pelo
-/// login do Connect, então não pode, por exemplo, trocar a fila.
-(String, double?)? carScreenCommand(String line) {
+/// Linha da tela do carro → comando. Só os do knob e os de Personalizar a tela
+/// (`menu` e `ajustes`, com a mensagem inteira): a tela não passa pelo login do
+/// Connect, então não pode, por exemplo, trocar a fila.
+(String, Object?)? carScreenCommand(String line) {
   Object? j;
   try {
     j = jsonDecode(line);
@@ -149,6 +155,7 @@ final carScreenProvider = NotifierProvider<CarScreenNotifier, CarScreenStatus>(C
     final v = j['v'];
     return v is num ? ('vol', v.toDouble().clamp(0.0, 1.0)) : null;
   }
+  if (c == 'menu' || c == 'ajustes') return (c as String, j);
   return c is String && const {'toggle', 'next', 'previous'}.contains(c) ? (c, null) : null;
 }
 

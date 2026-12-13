@@ -77,6 +77,7 @@ String? backTargetFor(String loc, List<String> ids) {
   if (loc == '/') return null;
   // Diagnóstico fica dentro de Sobre.
   if (loc == '/settings/diagnostics') return '/settings/about';
+  if (loc == '/settings/screen') return '/settings/devices';
   // Ajustes em telas: sobe um nível (/settings/look/cores → /settings/look).
   if (loc.startsWith('/settings/')) return loc.substring(0, loc.lastIndexOf('/'));
   if (loc != '/settings' && _settingsPaths.any(loc.startsWith)) return '/settings';

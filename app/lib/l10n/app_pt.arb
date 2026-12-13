@@ -1116,5 +1116,10 @@
  "carScreenConnected": "Conectada",
  "carScreenForget": "Esquecer a tela",
  "carScreenSearching": "Procurando… Ligue a tela perto do celular.",
- "carScreenScanFailed": "Não deu para procurar. Ligue o Bluetooth e a localização e libere as permissões do app."
+ "carScreenScanFailed": "Não deu para procurar. Ligue o Bluetooth e a localização e libere as permissões do app.",
+ "screenCustomize": "Personalizar a tela",
+ "screenCustomizeTile": "Tela com knob (Ender 3 ou carro): cliques, relógio, letra, disquinho e mais",
+ "screenCustomizeHint": "As opções vêm da própria tela e cada troca chega nela na hora. O menu do botão dela (segure 2 s) muda as mesmas.",
+ "screenCustomizeEmpty": "Ligue a tela uma vez para ela mandar as opções.",
+ "screenDefaults": "Voltar tudo ao padrão"
 }

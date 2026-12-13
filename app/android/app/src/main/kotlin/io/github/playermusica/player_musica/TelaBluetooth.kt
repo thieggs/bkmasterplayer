@@ -21,6 +21,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 /**
@@ -59,7 +60,7 @@ class TelaBluetooth(private val context: Context, messenger: BinaryMessenger) :
 
     /** Só a última importa: cada mensagem é o estado inteiro. */
     private var proxima: ByteArray? = null
-    private val linha = StringBuilder()
+    private val linha = ByteArrayOutputStream()
 
     init {
         MethodChannel(messenger, "bkplayer/tela").setMethodCallHandler(this)
@@ -149,7 +150,7 @@ class TelaBluetooth(private val context: Context, messenger: BinaryMessenger) :
         ocupado = false
         enviando = null
         proxima = null
-        linha.clear()
+        linha.reset()
         if (estava) emit(mapOf("e" to "down"))
     }
 
@@ -204,17 +205,17 @@ class TelaBluetooth(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
+    // Junta bytes e só decodifica a linha inteira: um pedaço pode cortar um "ó" no meio.
     private fun chegou(g: BluetoothGatt, v: ByteArray) {
-        val texto = String(v, Charsets.UTF_8) // a tela só manda ASCII: um pedaço não corta letra
         main.post {
             if (g !== gatt) return@post
-            for (ch in texto) {
-                if (ch != '\n') {
-                    if (linha.length < 4096) linha.append(ch)
+            for (b in v) {
+                if (b != '\n'.code.toByte()) {
+                    if (linha.size() < 4096) linha.write(b.toInt())
                     continue
                 }
-                emit(mapOf("e" to "line", "s" to linha.toString()))
-                linha.clear()
+                emit(mapOf("e" to "line", "s" to linha.toString(Charsets.UTF_8.name())))
+                linha.reset()
             }
         }
     }

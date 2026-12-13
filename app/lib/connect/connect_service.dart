@@ -15,6 +15,7 @@ import '../data/smart_saved.dart';
 import '../domain/models.dart';
 import '../player/player_controller.dart';
 import 'connect_auth.dart';
+import 'screen_prefs.dart';
 
 /// BKmasterplayer Connect: escolher em qual aparelho tocar e controlá-lo (estilo
 /// Spotify Connect), entre aparelhos logados na mesma conta.
@@ -322,7 +323,8 @@ Map<String, dynamic> lyricsAt(Lyrics? l, Duration pos) {
 /// Estado para uma tela `lite` (Connect ou tela do carro): só o que ela desenha.
 /// [lyrics] é a letra da música atual (null ou carregando: `lyr` = `wait`).
 /// `hora`: hora local em segundos desde 1970, para o relógio da tela parada.
-Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics) {
+/// `aj`: as escolhas de Personalizar a tela (ver screen_prefs.dart).
+Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics, {Map<String, int> prefs = const {}}) {
   final song = s.current?.song;
   final now = DateTime.now();
   return {
@@ -335,6 +337,7 @@ Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics) {
     'ti': song?.title ?? '',
     'ar': song?.displayArtist ?? '',
     ...(lyrics == null || lyrics.isLoading ? const {'lyr': 'wait'} : lyricsAt(lyrics.value, s.position)),
+    if (prefs.isNotEmpty) 'aj': prefs,
   };
 }
 
@@ -397,6 +400,9 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     _username = session?.account.username ?? '';
     _uh = _userHash(_username);
     ref.listen(playerProvider, _pushState);
+    ref.listen(settingsProvider.select((s) => s.screenPrefs), (_, _) {
+      _pushState(null, ref.read(playerProvider), liteOnly: true);
+    });
     Future.microtask(() => _start(gen, customName));
     return _connectAllowed ? _manualDevices() : const [];
   }
@@ -912,7 +918,8 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
 
   Map<String, dynamic> _liteMessage(PlayerState s) {
     final song = s.current?.song;
-    return liteState(s, song != null && _lyricsFor == song.id ? _lyrics : null);
+    final prefs = ref.read(settingsProvider).screenPrefs;
+    return liteState(s, song != null && _lyricsFor == song.id ? _lyrics : null, prefs: prefs);
   }
 
   /// Mantém a letra da música atual carregada enquanto houver tela `lite`.
@@ -957,6 +964,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     } catch (_) {
       return;
     }
+    if (onScreenCommand(ref, m)) return; // tela com knob: menu e ajustes
     final p = ref.read(playerProvider.notifier);
     List<Song> songs() => [
       for (final e in (m['songs'] as List? ?? const []))

@@ -30,6 +30,7 @@ import '../automix_settings.dart';
 import 'common.dart';
 import 'diagnostics_page.dart';
 import 'recommend_page.dart';
+import 'screen_prefs_page.dart';
 
 final outputDevicesProvider = FutureProvider.autoDispose<List<engine.OutputDevice>>((ref) => engine.playerOutputDevices());
 final cacheSizeProvider = FutureProvider.autoDispose<int>((ref) => engine.playerCacheSize());
@@ -51,6 +52,7 @@ Widget settingsSectionPage(String id) => switch (id) {
       'commands' => const CommandsSettingsPage(),
       'desktop' => const DesktopSettingsPage(),
       'diagnostics' => const DiagnosticsPage(),
+      'screen' => const ScreenPrefsPage(),
       _ => const AboutSettingsPage(),
     };
 
@@ -609,6 +611,15 @@ class DevicesSettingsPage extends ConsumerWidget {
             onTap: () => showCarScreenPicker(context),
           ),
         ],
+        // A tela da Ender 3 (Connect) ou a do carro: aparece depois que uma ligou.
+        if (s.screenMenu != null)
+          ListTile(
+            leading: const Icon(Icons.tune),
+            title: Text(l10n.screenCustomize),
+            subtitle: Text(l10n.screenCustomizeTile),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/settings/screen'),
+          ),
         SettingsSection(l10n.party),
         if (Platform.isAndroid)
           SwitchListTile(

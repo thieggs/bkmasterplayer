@@ -67,6 +67,8 @@ class AppSettings {
     this.connectEnabled = true,
     this.deviceName,
     this.carScreen,
+    this.screenPrefs = const {},
+    this.screenMenu,
     this.localFolders = const [],
     this.lastFmApiKey,
     this.lastFmForRadio = true,
@@ -180,6 +182,12 @@ class AppSettings {
   /// Endereço Bluetooth da tela do carro (ESP32) escolhida; null = nenhuma.
   final String? carScreen;
 
+  /// Escolhas da tela com knob, por chave (ver screen_prefs.dart): vão no estado `lite`.
+  final Map<String, int> screenPrefs;
+
+  /// Lista de opções que a tela mandou (JSON); null = nenhuma tela ligou ainda.
+  final String? screenMenu;
+
   /// Pastas das músicas do aparelho (modo sem servidor).
   final List<String> localFolders;
 
@@ -262,6 +270,8 @@ class AppSettings {
     bool clearDeviceName = false,
     String? carScreen,
     bool clearCarScreen = false,
+    Map<String, int>? screenPrefs,
+    String? screenMenu,
     List<String>? localFolders,
     String? lastFmApiKey,
     bool clearLastFm = false,
@@ -322,6 +332,8 @@ class AppSettings {
         connectEnabled: connectEnabled ?? this.connectEnabled,
         deviceName: clearDeviceName ? null : (deviceName ?? this.deviceName),
         carScreen: clearCarScreen ? null : (carScreen ?? this.carScreen),
+        screenPrefs: screenPrefs ?? this.screenPrefs,
+        screenMenu: screenMenu ?? this.screenMenu,
         localFolders: localFolders ?? this.localFolders,
         lastFmApiKey: clearLastFm ? null : (lastFmApiKey ?? this.lastFmApiKey),
         lastFmForRadio: lastFmForRadio ?? this.lastFmForRadio,
@@ -381,6 +393,8 @@ class AppSettings {
         'connectEnabled': connectEnabled,
         'deviceName': deviceName,
         'carScreen': carScreen,
+        'screenPrefs': screenPrefs,
+        'screenMenu': screenMenu,
         'localFolders': localFolders,
         'lastFmApiKey': lastFmApiKey,
         'lastFmForRadio': lastFmForRadio,
@@ -449,6 +463,11 @@ class AppSettings {
       connectEnabled: pick('connectEnabled', d.connectEnabled),
       deviceName: j['deviceName'] as String?,
       carScreen: j['carScreen'] as String?,
+      screenPrefs: {
+        for (final e in ((j['screenPrefs'] as Map?) ?? const {}).entries)
+          if (e.key is String && e.value is int) e.key as String: e.value as int,
+      },
+      screenMenu: j['screenMenu'] as String?,
       localFolders: (j['localFolders'] as List?)?.whereType<String>().toList() ?? d.localFolders,
       lastFmApiKey: j['lastFmApiKey'] as String?,
       lastFmForRadio: pick('lastFmForRadio', d.lastFmForRadio),
