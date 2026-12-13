@@ -3,6 +3,16 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.8
+
+### Tela com knob em aba própria
+
+- **Tudo da tela com knob num lugar só:** Configurações > Tela com knob. Lá
+  ficam a tela do carro (Android), os arquivos de personalização e as opções
+  que a tela manda. Antes ficavam dentro de Aparelhos e Festa e só apareciam
+  depois que a tela ligava; agora a aba aparece sempre, para dar para montar
+  arquivos antes de ter a tela.
+
 ## v1.8.7
 
 ### Arquivos de personalização da tela
