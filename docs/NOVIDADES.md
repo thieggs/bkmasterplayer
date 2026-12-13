@@ -3,6 +3,25 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.6
+
+### Personalizar a tela
+
+- **A tela com knob (do PC ou do carro) agora se personaliza pelo app.** Em
+  Configurações > Aparelhos > Personalizar a tela: o que cada clique faz
+  (pausar, próxima, anterior, mudo, relógio ou nada), o sentido do knob e o
+  passo do volume, tema do relógio (Digital, Moderno, Analógico ou Segundos)
+  e quando ele aparece, disquinho girando, tamanho da letra, tempo restante,
+  velocidade do texto, cores invertidas e tela girada. Mudou, a tela muda na
+  hora. As escolhas ficam guardadas no app, e o menu do botão da tela (segure
+  2 s) troca as mesmas. As opções vêm da própria tela: a página aparece
+  depois que ela liga uma vez.
+
+### Consertos
+
+- **Tela do carro:** acentos vindos da tela não se perdem mais quando a
+  mensagem chega em pedaços pelo Bluetooth.
+
 ## v1.8.5
 
 ### Tela do carro
