@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:player_musica/connect/connect_service.dart';
 import 'package:player_musica/domain/models.dart';
+import 'package:player_musica/player/player_controller.dart';
 
 /// Letra para a tela do knob: a linha certa, as seguintes e quando trocar.
 void main() {
@@ -27,5 +28,12 @@ void main() {
   test('sem letra ou sem tempo', () {
     expect(lyricsAt(null, Duration.zero), {'lyr': 'none'});
     expect(lyricsAt(const Lyrics(synced: false, lines: [LyricLine(text: 'x')]), Duration.zero), {'lyr': 'plain'});
+  });
+
+  test('espectro só com som tocando aqui', () {
+    String levels() => '0123456789abcdef';
+    expect(liteSpectrum(const PlayerState(playing: true), levels), '{"t":"vz","v":"0123456789abcdef"}');
+    expect(liteSpectrum(const PlayerState(), levels), isNull); // pausado
+    expect(liteSpectrum(const PlayerState(playing: true, remoteDevice: 'Celular'), levels), isNull);
   });
 }

@@ -266,12 +266,13 @@ class ScreenState {
     this.lyricsSize = 0,
     this.msPerPx = 40,
     this.semLetra = 0,
+    this.vz = '',
   });
 
   final DateTime time;
   final int ms, pos, dur, batScreen, batPhone, lyricsSize, msPerPx, semLetra;
   final bool playing, showVolume;
-  final String title, artist, line, lyr;
+  final String title, artist, line, lyr, vz;
   final double vol;
 }
 
@@ -402,17 +403,28 @@ int _ondaEm(int c, int t) {
   return (q < 6 ? q : 12 - q) ~/ 3;
 }
 
+// Um dígito hexadecimal do espectro (0 a 15; outra coisa vale 0).
+int _nivelHex(int c) => c >= 0x30 && c <= 0x39 ? c - 0x30 : c >= 0x61 && c <= 0x66 ? c - 0x61 + 10 : 0;
+
 // Música sem letra (ajuste "Sem letra"): barras de som ou um golfinho pulando nas ondas.
+// As barras seguem o espectro que o app mede no som que toca ([e.vz]); sem ele (app antigo,
+// música tocando em outro aparelho), e o golfinho sempre, andam com a posição da música e
+// param na pausa. Só pontos e caixas: valem na cor do elemento, como o resto.
 void _semLetraEm(ScreenCanvas t, ScreenState e, int x, int y, int w, int h) {
   final pos = e.pos;
   if (e.semLetra == 1) {
     final n = w ~/ 6, x0 = x + (w - n * 6 + 2) ~/ 2;
     final k = pos ~/ 120;
+    final real = e.vz.length == 16;
     for (var i = 0; i < n; i++) {
       var a = (k * (i * 7 % 5 + 2) + i * 11) % 32, b = (k * (i * 3 % 4 + 1) + i * 5) % 22;
       a = a < 16 ? a : 31 - a;
       b = b < 11 ? b : 21 - b;
-      final alto = e.playing ? 1 + (a + b) * (h - 2) ~/ 25 : 1;
+      final alto = !e.playing
+          ? 1
+          : real
+          ? 1 + _nivelHex(e.vz.codeUnitAt(i * 16 ~/ n)) * (h - 2) ~/ 15
+          : 1 + (a + b) * (h - 2) ~/ 25;
       t.box(x0 + i * 6, y + h - alto, 4, alto);
     }
     return;

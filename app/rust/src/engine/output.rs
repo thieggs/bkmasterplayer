@@ -184,6 +184,7 @@ where
 {
     let channels = config.channels as usize;
     let mut stereo = vec![0.0f32; 16384];
+    let mut spectrum = super::spectrum::Spectrum::new(config.sample_rate);
     let stream = device.build_output_stream(
         config,
         move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
@@ -197,6 +198,7 @@ where
                 Some(mut m) => m.render(buf),
                 None => buf.fill(0.0),
             }
+            spectrum.feed(buf);
             for (i, frame) in data.chunks_mut(channels).enumerate() {
                 let (l, r) = (buf[i * 2], buf[i * 2 + 1]);
                 if channels == 1 {

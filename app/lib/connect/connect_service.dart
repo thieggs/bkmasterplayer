@@ -15,6 +15,7 @@ import '../data/smart_marks.dart';
 import '../data/smart_saved.dart';
 import '../domain/models.dart';
 import '../player/player_controller.dart';
+import '../src/rust/api/engine.dart' show playerSpectrum;
 import 'connect_auth.dart';
 import 'screen_prefs.dart';
 import 'screen_skin.dart';
@@ -346,6 +347,21 @@ Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics,
   };
 }
 
+/// Barras do "Sem letra" na tela do knob: enquanto mostra as barras, a tela pede o
+/// espectro (cmd `vz`) a cada segundo, e o app manda a cada [spectrumEvery] por
+/// [spectrumFor] depois do pedido. Pedido, e não sempre: com o menu aberto a tela não
+/// lê a USB, e o que chega a mais corta as linhas.
+const spectrumFor = Duration(milliseconds: 1500);
+const spectrumEvery = Duration(milliseconds: 100);
+
+/// De onde vem o espectro: o motor (os testes trocam).
+final screenSpectrumProvider = Provider<String Function()>((_) => playerSpectrum);
+
+/// A mensagem `vz` (16 faixas, "0" a "f"), ou null sem som tocando aqui: tocando em
+/// outro aparelho, não há o que medir (a tela volta às barras de enfeite).
+String? liteSpectrum(PlayerState s, String Function() levels) =>
+    s.playing && s.remoteDevice == null ? jsonEncode({'t': 'vz', 'v': levels()}) : null;
+
 class _Controller {
   _Controller(this.ws, this.name, {this.lite = false});
   final WebSocket ws;
@@ -353,6 +369,9 @@ class _Controller {
 
   /// Tela pequena (ex.: ESP8266): estado enxuto com título e letra, sem a fila.
   final bool lite;
+
+  /// Até quando mandar o espectro (cmd `vz` da tela).
+  DateTime vzUntil = DateTime(0);
   void send(Map<String, dynamic> m) {
     if (ws.readyState == WebSocket.open) ws.add(jsonEncode(m));
   }
@@ -364,6 +383,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
   RawDatagramSocket? _udpQuery; // porta própria: respostas às nossas buscas
   HttpServer? _http;
   Timer? _timer;
+  Timer? _vzTimer;
   int _gen = 0;
   String _uh = '';
   String _username = '';
@@ -467,6 +487,8 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     _gen++;
     _timer?.cancel();
     _timer = null;
+    _vzTimer?.cancel();
+    _vzTimer = null;
     final udp = _udp;
     if (udp != null && _me != null) {
       _sendBroadcast(udp, {'t': 'b'});
@@ -887,7 +909,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
       c.send(_stateMessage(s));
     }
     sub
-      ..onData(_onCommand)
+      ..onData((d) => _onCommand(d, c))
       ..onDone(() => _controllers.remove(c))
       ..onError((_) {
         _controllers.remove(c);
@@ -972,7 +994,26 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
     }
   }
 
-  void _onCommand(dynamic data) {
+  /// O espectro para as telas que pediram; sem nenhuma, o timer para.
+  void _pushSpectrum() {
+    final now = DateTime.now();
+    final want = [
+      for (final c in _controllers)
+        if (c.lite && c.vzUntil.isAfter(now) && c.ws.readyState == WebSocket.open) c,
+    ];
+    if (want.isEmpty) {
+      _vzTimer?.cancel();
+      _vzTimer = null;
+      return;
+    }
+    final line = liteSpectrum(ref.read(playerProvider), ref.read(screenSpectrumProvider));
+    if (line == null) return;
+    for (final c in want) {
+      c.ws.add(line);
+    }
+  }
+
+  void _onCommand(dynamic data, _Controller from) {
     if (data is! String) return;
     Map<String, dynamic> m;
     try {
@@ -980,6 +1021,12 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
       if (j is! Map || j['t'] != 'cmd') return;
       m = Map<String, dynamic>.from(j);
     } catch (_) {
+      return;
+    }
+    if (m['c'] == 'vz') {
+      if (!from.lite) return;
+      from.vzUntil = DateTime.now().add(spectrumFor);
+      _vzTimer ??= Timer.periodic(spectrumEvery, (_) => _pushSpectrum());
       return;
     }
     if (onScreenCommand(ref, m)) return; // tela com knob: menu e ajustes

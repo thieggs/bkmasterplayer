@@ -554,6 +554,13 @@ pub fn player_set_analysis_model(model: String) -> Result<String> {
 static MODEL_PROGRESS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// Progresso do download do modelo completo (0–1000).
+/// Espectro do som que sai agora: 16 faixas de 50 Hz a 16 kHz, um dígito
+/// hexadecimal cada ("0" a "f"). Para as barras da tela do knob.
+#[frb(sync)]
+pub fn player_spectrum() -> String {
+    crate::engine::spectrum::levels_hex()
+}
+
 #[frb(sync)]
 pub fn player_model_download_progress() -> u32 {
     MODEL_PROGRESS.load(std::sync::atomic::Ordering::Relaxed)

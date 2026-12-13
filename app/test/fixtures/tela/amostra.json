@@ -150,5 +150,32 @@
   "letra": 0,
   "msPorPx": 40,
   "semLetra": 2
+ },
+ {
+  "hora": [
+   2026,
+   12,
+   13,
+   22,
+   10,
+   5,
+   0
+  ],
+  "ms": 4000,
+  "tocando": true,
+  "titulo": "Espectro",
+  "artista": "Banda",
+  "frase": "",
+  "pos": 52000,
+  "dur": 200000,
+  "vol": 0.8,
+  "batTela": 80,
+  "batCel": 55,
+  "lyr": "none",
+  "mostraVolume": false,
+  "letra": 0,
+  "msPorPx": 40,
+  "semLetra": 1,
+  "vz": "fedcb98765543210"
  }
 ]

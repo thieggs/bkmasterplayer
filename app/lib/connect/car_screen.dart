@@ -38,6 +38,8 @@ Future<T?> _call<T>(String method, [Object? arg]) async {
 class CarScreenNotifier extends Notifier<CarScreenStatus> {
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _batteryTimer;
+  Timer? _vzTimer;
+  DateTime _vzUntil = DateTime(0);
   int _battery = -1;
   ProviderSubscription<AsyncValue<Lyrics?>>? _lyricsSub;
   String? _lyricsFor;
@@ -62,6 +64,8 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
     _sub?.cancel();
     _sub = null;
     _batteryTimer?.cancel();
+    _vzTimer?.cancel();
+    _vzTimer = null;
     _lyricsSub?.close();
     _lyricsSub = null;
     _lyricsFor = null;
@@ -81,6 +85,8 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
       case 'down':
         state = CarScreenStatus.waiting;
         _batteryTimer?.cancel();
+        _vzTimer?.cancel();
+        _vzTimer = null;
       case 'line':
         _onLine(e['s'] as String? ?? '');
     }
@@ -114,7 +120,21 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
         p.seek(Duration(milliseconds: c.$2! as int));
       case 'menu' || 'ajustes' || 'marca':
         onScreenCommand(ref, c.$2! as Map);
+      case 'vz': // a tela mostra as barras do "Sem letra" (ver spectrumFor)
+        _vzUntil = DateTime.now().add(spectrumFor);
+        _vzTimer ??= Timer.periodic(spectrumEvery, (_) => _pushSpectrum());
     }
+  }
+
+  /// Fila própria no lado nativo, atrás do estado e do arquivo: só o último vale.
+  void _pushSpectrum() {
+    if (!ref.mounted || state != CarScreenStatus.connected || DateTime.now().isAfter(_vzUntil)) {
+      _vzTimer?.cancel();
+      _vzTimer = null;
+      return;
+    }
+    final line = liteSpectrum(ref.read(playerProvider), ref.read(screenSpectrumProvider));
+    if (line != null) unawaited(_call<void>('vz', line));
   }
 
   void _push(PlayerState s) {
@@ -176,7 +196,7 @@ final carScreenProvider = NotifierProvider<CarScreenNotifier, CarScreenStatus>(C
     return ms is num && ms >= 0 ? ('seek', ms.toInt()) : null;
   }
   if (c == 'menu' || c == 'ajustes' || c == 'marca') return (c as String, j);
-  return c is String && const {'toggle', 'next', 'previous'}.contains(c) ? (c, null) : null;
+  return c is String && const {'toggle', 'next', 'previous', 'vz'}.contains(c) ? (c, null) : null;
 }
 
 /// Quando mandar o estado à tela do carro. O player avisa a posição 4 vezes por

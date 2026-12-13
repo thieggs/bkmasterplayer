@@ -10,6 +10,7 @@ pub mod mixer;
 pub mod recommend;
 pub mod output;
 pub mod resample;
+pub mod spectrum;
 
 #[cfg(target_os = "linux")]
 mod bluetooth;

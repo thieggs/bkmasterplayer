@@ -62,6 +62,8 @@ class TelaBluetooth(private val context: Context, messenger: BinaryMessenger) :
     private var proxima: ByteArray? = null
     /** O arquivo de personalização: vai antes do próximo estado, sem ser trocado por ele. */
     private var arquivo: ByteArray? = null
+    /** O espectro (barras do "Sem letra"): só o último, e só sem estado nem arquivo esperando. */
+    private var nivel: ByteArray? = null
     private val linha = ByteArrayOutputStream()
 
     init {
@@ -91,6 +93,10 @@ class TelaBluetooth(private val context: Context, messenger: BinaryMessenger) :
                 "send" -> send((call.arguments as String).toByteArray(Charsets.UTF_8))
                 "skin" -> {
                     arquivo = (call.arguments as String).toByteArray(Charsets.UTF_8) + '\n'.code.toByte()
+                    bombeia()
+                }
+                "vz" -> {
+                    nivel = (call.arguments as String).toByteArray(Charsets.UTF_8) + '\n'.code.toByte()
                     bombeia()
                 }
                 "battery" -> return result.success(battery())
@@ -157,6 +163,7 @@ class TelaBluetooth(private val context: Context, messenger: BinaryMessenger) :
         enviando = null
         proxima = null
         arquivo = null
+        nivel = null
         linha.reset()
         if (estava) emit(mapOf("e" to "down"))
     }
@@ -174,8 +181,12 @@ class TelaBluetooth(private val context: Context, messenger: BinaryMessenger) :
         if (!pronto || ocupado) return
         var m = enviando
         if (m == null || enviado >= m.size) {
-            m = arquivo ?: proxima ?: return
-            if (arquivo != null) arquivo = null else proxima = null
+            m = arquivo ?: proxima ?: nivel ?: return
+            when {
+                arquivo != null -> arquivo = null
+                proxima != null -> proxima = null
+                else -> nivel = null
+            }
             enviando = m
             enviado = 0
         }

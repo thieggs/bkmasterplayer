@@ -152,6 +152,10 @@ Future<String> playerSetAnalysisModel({required String model}) =>
     RustLib.instance.api.crateApiEnginePlayerSetAnalysisModel(model: model);
 
 /// Progresso do download do modelo completo (0–1000).
+/// Espectro do som que sai agora: 16 faixas de 50 Hz a 16 kHz, um dígito
+/// hexadecimal cada ("0" a "f"). Para as barras da tela do knob.
+String playerSpectrum() => RustLib.instance.api.crateApiEnginePlayerSpectrum();
+
 int playerModelDownloadProgress() =>
     RustLib.instance.api.crateApiEnginePlayerModelDownloadProgress();
 

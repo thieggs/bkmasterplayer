@@ -29,6 +29,7 @@ void main() {
           lyricsSize: a['letra'],
           msPerPx: a['msPorPx'],
           semLetra: a['semLetra'] ?? 0,
+          vz: a['vz'] ?? '',
         ),
       ),
   ];
@@ -68,6 +69,6 @@ void main() {
         }
       }
     }
-    expect(frames, 36);
+    expect(frames, 42);
   });
 }

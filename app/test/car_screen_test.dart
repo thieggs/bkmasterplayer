@@ -8,6 +8,7 @@ void main() {
       expect(carScreenCommand('{"t":"cmd","c":"next"}'), ('next', null));
       expect(carScreenCommand('{"t":"cmd","c":"previous"}'), ('previous', null));
       expect(carScreenCommand('{"t":"oi"}'), ('oi', null));
+      expect(carScreenCommand('{"t":"cmd","c":"vz"}'), ('vz', null)); // pede o espectro
     });
 
     test('volume fica entre 0 e 1', () {
