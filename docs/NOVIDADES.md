@@ -3,6 +3,25 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.5
+
+### Tela do carro
+
+- **A tela da Ender 3 agora vai para o carro.** Num ESP32 com bateria, ela
+  liga no celular Android por Bluetooth e mostra música, letra, progresso e a
+  bateria dela e a do celular. O knob controla volume, pausa, próxima e
+  anterior. Escolha a tela em Configurações > Aparelhos > Tela do carro: daí
+  em diante o app conecta sozinho sempre que ela liga. Como montar está em
+  [tela-ender3-bkmasterplayer](https://github.com/thieggs/tela-ender3-bkmasterplayer).
+- **As telas viram relógio.** Depois de 10 segundos sem música, a tela (do PC
+  ou do carro) mostra a hora e a data. O app agora manda a hora para ela.
+
+### Consertos
+
+- **Tocar sem internet não gera mais um erro a cada música.** Sem resposta do
+  servidor, o registro do que você ouviu falhava com um erro solto. Agora
+  falha em silêncio, como devia.
+
 ## v1.8.4
 
 ### Aleatório smart igual em todo aparelho
