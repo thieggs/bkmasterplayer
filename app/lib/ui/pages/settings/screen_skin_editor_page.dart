@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -209,6 +210,8 @@ class _EditorState extends ConsumerState<ScreenSkinEditorPage> {
             (int, int) at(Offset p) =>
                 ((p.dx / c.maxWidth * screenWidth).floor(), (p.dy / c.maxHeight * screenHeight).floor());
             return GestureDetector(
+              // Escolhe onde o dedo encostou, não onde estava depois de começar a andar.
+              dragStartBehavior: DragStartBehavior.down,
               key: const ValueKey('screen-preview'),
               onTapDown: (d) => _pickAt(at(d.localPosition), scratch, st, images),
               onPanStart: (d) {

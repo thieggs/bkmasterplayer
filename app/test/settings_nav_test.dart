@@ -55,6 +55,8 @@ void main() {
     await tester.tap(find.text('Tela com knob'));
     await tester.pumpAndSettle();
     expect(find.text('Ligue a tela uma vez para ela mandar as opções.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('thieggs.github.io'), 200);
+    expect(find.textContaining('thieggs.github.io/tela-ender3-bkmasterplayer/editor/'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.text('Personalização gráfica'), findsOneWidget);

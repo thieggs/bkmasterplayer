@@ -216,7 +216,17 @@ class _SkinsSection extends ConsumerWidget {
         ListTile(
           leading: const Icon(Icons.open_in_browser),
           title: Text(l10n.screenSkinWeb),
-          subtitle: Text(l10n.screenSkinWebHint),
+          // O endereço à vista: o app pode estar no celular e o editor no computador.
+          subtitle: Text('${l10n.screenSkinWebHint}\n$screenEditorUrl'),
+          isThreeLine: true,
+          trailing: IconButton(
+            tooltip: l10n.jamCopyAddress,
+            icon: const Icon(Icons.copy),
+            onPressed: () async {
+              await Clipboard.setData(const ClipboardData(text: screenEditorUrl));
+              if (context.mounted) showSnack(context, l10n.shareLinkCopied(screenEditorUrl));
+            },
+          ),
           onTap: () => launchUrl(Uri.parse(screenEditorUrl), mode: LaunchMode.externalApplication),
         ),
         ListTile(
