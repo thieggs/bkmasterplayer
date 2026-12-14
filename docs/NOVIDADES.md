@@ -3,6 +3,18 @@
 O que mudou em cada versão. O release no GitHub traz esta seção no topo,
 tirada daqui pelo `.github/workflows/release.yml`.
 
+## v1.8.11
+
+### Tela com knob: o toca-discos gira o disco do player
+
+- O knob agora é a mão no disco de vinil do app, com os mesmos ajustes
+  (Configurações > Personalização gráfica): o som acompanha o giro, com o tom
+  subindo e descendo, e toca de trás para frente girando ao contrário. Uma
+  volta do knob é uma volta do disco.
+- Parou de girar, o disco é solto: desliza até a velocidade normal e a música
+  segue de onde ele parou. O tempo na tela acompanha a agulha.
+- Precisa do firmware novo da tela.
+
 ## v1.8.10
 
 ### Tela com knob: animação na música sem letra
