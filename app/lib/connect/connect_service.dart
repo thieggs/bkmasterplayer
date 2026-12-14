@@ -16,6 +16,7 @@ import '../data/smart_saved.dart';
 import '../domain/models.dart';
 import '../player/player_controller.dart';
 import '../src/rust/api/engine.dart' show playerSpectrum;
+import '../ui/player/vinyl_disc.dart' show vinylScrubProvider;
 import 'connect_auth.dart';
 import 'screen_prefs.dart';
 import 'screen_skin.dart';
@@ -353,6 +354,13 @@ Map<String, dynamic> liteState(PlayerState s, AsyncValue<Lyrics?>? lyrics,
 /// lê a USB, e o que chega a mais corta as linhas.
 const spectrumFor = Duration(milliseconds: 1500);
 const spectrumEvery = Duration(milliseconds: 100);
+
+/// Com o disco de vinil na mão (no app ou no toca-discos da tela), a posição é a da
+/// agulha: o motor só volta a contar a dele quando o disco é solto.
+PlayerState withScrub(Ref ref, PlayerState s) {
+  final at = ref.read(vinylScrubProvider);
+  return at == null ? s : s.copyWith(position: at);
+}
 
 /// De onde vem o espectro: o motor (os testes trocam).
 final screenSpectrumProvider = Provider<String Function()>((_) => playerSpectrum);
@@ -951,7 +959,7 @@ class ConnectNotifier extends Notifier<List<ConnectDevice>> {
   Map<String, dynamic> _liteMessage(PlayerState s) {
     final song = s.current?.song;
     final prefs = ref.read(settingsProvider).screenPrefs;
-    return liteState(s, song != null && _lyricsFor == song.id ? _lyrics : null,
+    return liteState(withScrub(ref, s), song != null && _lyricsFor == song.id ? _lyrics : null,
         prefs: prefs, marks: ref.read(smartMarksProvider));
   }
 

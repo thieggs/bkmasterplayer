@@ -41,7 +41,6 @@ const vinylGlideReference = 3.0;
 /// (velocidade perdida por segundo), não o tempo. Então jogar o dobro mais
 /// rápido roda o dobro do tempo, e um empurrãozinho para quase na hora — como
 /// num rolamento de verdade. Duro = pouco tempo; liso = roda à beça.
-@visibleForTesting
 double vinylGlideSpan(double glide, double releaseSpeed) =>
     glide * (releaseSpeed - 1).abs() / vinylGlideReference;
 
@@ -52,7 +51,6 @@ double vinylGlideSpan(double glide, double releaseSpeed) =>
 ///   prato de verdade;
 /// - `linear`: perde velocidade na mesma taxa do começo ao fim;
 /// - `brake`: desliza solto e trava no fim.
-@visibleForTesting
 double vinylGlideCurve(String curve, double t) {
   final x = t.clamp(0.0, 1.0);
   return switch (curve) {
@@ -65,7 +63,6 @@ double vinylGlideCurve(String curve, double t) {
 /// Onde [turns] voltas a partir de [from] deixam a música, e quantas voltas
 /// isso valeu de verdade: nas pontas o disco trava, como o fim do sulco, e
 /// girar mais não conta (senão o caminho de volta ficaria torto).
-@visibleForTesting
 ({Duration at, double turns}) vinylSeek({
   required Duration from,
   required Duration total,

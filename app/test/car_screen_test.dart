@@ -9,6 +9,7 @@ void main() {
       expect(carScreenCommand('{"t":"cmd","c":"previous"}'), ('previous', null));
       expect(carScreenCommand('{"t":"oi"}'), ('oi', null));
       expect(carScreenCommand('{"t":"cmd","c":"vz"}'), ('vz', null)); // pede o espectro
+      expect(carScreenCommand('{"t":"cmd","c":"disco","d":3,"ms":50}')?.$1, 'disco'); // toca-discos
     });
 
     test('volume fica entre 0 e 1', () {

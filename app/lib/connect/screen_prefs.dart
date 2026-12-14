@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers.dart';
 import '../player/player_controller.dart';
+import 'screen_disc.dart';
 
 /// Personalizar a tela com knob (a da Ender 3 no PC ou a do carro; firmware em
 /// github.com/thieggs/tela-ender3-bkmasterplayer). As escolhas moram aqui, não
@@ -61,7 +62,8 @@ Map<String, int>? parseScreenPrefs(Object? v) {
   return out;
 }
 
-/// `cmd` de uma tela: `menu` e `ajustes` (guarda) ou `marca` (+ ou − do smart). false se era outro comando.
+/// `cmd` de uma tela: `menu` e `ajustes` (guarda), `marca` (+ ou − do smart) ou `disco` (o
+/// toca-discos: `on` abre e fecha, `d` tecs do knob em `ms`). false se era outro comando.
 bool onScreenCommand(Ref ref, Map<dynamic, dynamic> m) {
   final settings = ref.read(settingsProvider.notifier);
   switch (m['c']) {
@@ -79,6 +81,13 @@ bool onScreenCommand(Ref ref, Map<dynamic, dynamic> m) {
       return true;
     case 'marca': // menu rápido da tela: + ou − do aleatório smart na que está tocando (de novo: tira)
       ref.read(playerProvider.notifier).smartMark(more: m['more'] == true);
+      return true;
+    case 'disco':
+      final disc = ref.read(screenDiscProvider);
+      final (on, d, ms) = (m['on'], m['d'], m['ms']);
+      if (on == true) disc.open();
+      if (on == false) disc.close();
+      if (d is num && ms is num) disc.turn(d.toInt(), ms.toInt());
       return true;
   }
   return false;

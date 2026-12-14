@@ -118,7 +118,7 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
         p.setVolume(c.$2! as double);
       case 'seek':
         p.seek(Duration(milliseconds: c.$2! as int));
-      case 'menu' || 'ajustes' || 'marca':
+      case 'menu' || 'ajustes' || 'marca' || 'disco':
         onScreenCommand(ref, c.$2! as Map);
       case 'vz': // a tela mostra as barras do "Sem letra" (ver spectrumFor)
         _vzUntil = DateTime.now().add(spectrumFor);
@@ -142,7 +142,7 @@ class CarScreenNotifier extends Notifier<CarScreenStatus> {
     _watchLyrics(s);
     final song = s.current?.song;
     final prefs = ref.read(settingsProvider).screenPrefs;
-    final m = liteState(s, song != null && song.id == _lyricsFor ? _lyrics : null,
+    final m = liteState(withScrub(ref, s), song != null && song.id == _lyricsFor ? _lyrics : null,
         prefs: prefs, marks: ref.read(smartMarksProvider));
     if (_battery >= 0) m['bat'] = _battery;
     if (_throttle.due(m, DateTime.now())) unawaited(_call<void>('send', jsonEncode(m)));
@@ -195,7 +195,7 @@ final carScreenProvider = NotifierProvider<CarScreenNotifier, CarScreenStatus>(C
     final ms = j['ms'];
     return ms is num && ms >= 0 ? ('seek', ms.toInt()) : null;
   }
-  if (c == 'menu' || c == 'ajustes' || c == 'marca') return (c as String, j);
+  if (c == 'menu' || c == 'ajustes' || c == 'marca' || c == 'disco') return (c as String, j);
   return c is String && const {'toggle', 'next', 'previous', 'vz'}.contains(c) ? (c, null) : null;
 }
 
